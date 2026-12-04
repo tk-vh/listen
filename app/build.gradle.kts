@@ -1,5 +1,8 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
+val appName = "Listen"
+val appVersion = "0.2.0"
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -14,8 +17,8 @@ android {
         applicationId = "com.listen"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = appVersion
     }
 
     buildTypes {
@@ -34,7 +37,16 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
+}
+
+/** Release APK name: app name + version, e.g. dist/Listen-0.2.0-release.apk. */
+tasks.register<Copy>("namedReleaseApk") {
+    dependsOn("assembleRelease")
+    from(layout.buildDirectory.file("outputs/apk/release/app-release.apk"))
+    into(rootProject.layout.projectDirectory.dir("dist"))
+    rename { "$appName-$appVersion-release.apk" }
 }
 
 kotlin {
