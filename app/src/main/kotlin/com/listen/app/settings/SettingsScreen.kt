@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -72,12 +73,15 @@ import com.listen.domain.Brightness
 import com.listen.domain.ThemeChoice
 import kotlinx.coroutines.launch
 
-private fun Brightness.label() = when (this) {
-    Brightness.System -> "Auto"
-    Brightness.Light -> "Light"
-    Brightness.Dark -> "Dark"
-    Brightness.Obsidian -> "AMOLED"
-}
+@Composable
+private fun Brightness.label() = stringResource(
+    when (this) {
+        Brightness.System -> R.string.brightness_auto
+        Brightness.Light -> R.string.brightness_light
+        Brightness.Dark -> R.string.brightness_dark
+        Brightness.Obsidian -> R.string.brightness_amoled
+    },
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -106,8 +110,8 @@ fun SettingsScreen(onOpenBlacklist: () -> Unit) {
     }
 
     LazyColumn(contentPadding = PaddingValues(bottom = LocalContentBottom.current)) {
-        item(key = "header") { ScreenHeader("Settings") }
-        item(key = "themeTitle") { SectionTitle("Theme studio") }
+        item(key = "header") { ScreenHeader(stringResource(R.string.settings)) }
+        item(key = "themeTitle") { SectionTitle(stringResource(R.string.theme_studio)) }
         item(key = "schemes") {
             LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 items(ThemeChoice.available(Build.VERSION.SDK_INT)) { id ->
@@ -128,7 +132,7 @@ fun SettingsScreen(onOpenBlacklist: () -> Unit) {
                 }
             }
         }
-        item(key = "libraryTitle") { SectionTitle("Library") }
+        item(key = "libraryTitle") { SectionTitle(stringResource(R.string.library)) }
         item(key = "stats") {
             Card(
                 shape = RoundedCornerShape(24.dp),
@@ -136,24 +140,24 @@ fun SettingsScreen(onOpenBlacklist: () -> Unit) {
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
             ) {
                 Row(Modifier.fillMaxWidth().padding(vertical = 18.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    Stat(snapshot.visible.size.toString(), "Songs")
-                    Stat(stats.second.toString(), "Artists")
-                    Stat(stats.third.toString(), "Folders")
-                    Stat(formatTotal(stats.first), "Playtime")
+                    Stat(snapshot.visible.size.toString(), stringResource(R.string.songs))
+                    Stat(stats.second.toString(), stringResource(R.string.artists))
+                    Stat(stats.third.toString(), stringResource(R.string.folders))
+                    Stat(formatTotal(context, stats.first), stringResource(R.string.playtime))
                 }
             }
         }
         item(key = "rescan") {
             ListItem(
-                headlineContent = { Text("Rescan library") },
-                supportingContent = { Text("Find new, changed and removed audio files") },
+                headlineContent = { Text(stringResource(R.string.rescan_library)) },
+                supportingContent = { Text(stringResource(R.string.rescan_library_body)) },
                 leadingContent = { Icon(Icons.Rounded.Refresh, contentDescription = null) },
                 trailingContent = { if (scanning) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp) },
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 modifier = Modifier.clickable(enabled = !scanning) {
                     scope.launch {
                         scanning = true
-                        actions.attempt { library.rescan() }?.let { actions.notify(rescanMessage(it)) }
+                        actions.attempt { library.rescan() }?.let { actions.notify(rescanMessage(context, it)) }
                         scanning = false
                     }
                 },
@@ -161,10 +165,10 @@ fun SettingsScreen(onOpenBlacklist: () -> Unit) {
         }
         item(key = "blacklist") {
             ListItem(
-                headlineContent = { Text("Blacklist") },
+                headlineContent = { Text(stringResource(R.string.blacklist)) },
                 supportingContent = {
                     Text(
-                        "${snapshot.rules.size} ${if (snapshot.rules.size == 1) "rule" else "rules"} · ${songCount(snapshot.hidden.size)} hidden",
+                        "${pluralStringResource(R.plurals.rule_count, snapshot.rules.size, snapshot.rules.size)} · ${stringResource(R.string.songs_hidden, songCount(context, snapshot.hidden.size))}",
                         style = MaterialTheme.typography.bodyMedium.tabular(),
                     )
                 },
@@ -176,7 +180,7 @@ fun SettingsScreen(onOpenBlacklist: () -> Unit) {
         }
         item(key = "note") {
             Text(
-                "Listen never deletes audio files. Playlists and the blacklist only change what you see.",
+                stringResource(R.string.settings_note),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
@@ -184,7 +188,7 @@ fun SettingsScreen(onOpenBlacklist: () -> Unit) {
         }
         item(key = "version") {
             Text(
-                "${stringResource(R.string.app_name)} ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                stringResource(R.string.version_footer, stringResource(R.string.app_name), BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
@@ -237,7 +241,7 @@ private fun SchemeSwatch(label: String, scheme: ColorScheme, selected: Boolean, 
             if (selected) {
                 Icon(
                     Icons.Rounded.Check,
-                    contentDescription = "Selected",
+                    contentDescription = stringResource(R.string.selected),
                     tint = scheme.onPrimary,
                     modifier = Modifier.size(26.dp).clip(CircleShape).graphicsLayer { alpha = emphasis },
                 )

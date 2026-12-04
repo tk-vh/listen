@@ -47,9 +47,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.listen.app.R
 import com.listen.app.artwork.ArtSize
 import com.listen.app.artwork.ArtworkImage
 import com.listen.app.theme.tabular
@@ -75,6 +78,7 @@ import com.listen.playback.Player
 fun PlaylistDetailScreen(ref: PlaylistRef, onBack: () -> Unit) {
     val graph = LocalAppGraph.current
     val actions = LocalActions.current
+    val context = LocalContext.current
     val ordering = if (ref == PlaylistRef.AllSongs) Ordering.Sorted(TrackSort(SortKey.Title)) else Ordering.Manual
     val content by remember(ref) { graph.playlists.observe(ref, ordering) }.collectAsStateWithLifecycle(null)
     val playback by graph.player.state.collectAsStateWithLifecycle()
@@ -91,15 +95,15 @@ fun PlaylistDetailScreen(ref: PlaylistRef, onBack: () -> Unit) {
             ScreenHeader(title = "", onBack = onBack) {
                 if (loaded.canReorder && tracks.size > 1) {
                     IconButton(onClick = { editing = !editing }) {
-                        Icon(if (editing) Icons.Rounded.Check else Icons.Rounded.SwapVert, contentDescription = if (editing) "Done" else "Reorder")
+                        Icon(if (editing) Icons.Rounded.Check else Icons.Rounded.SwapVert, contentDescription = stringResource(if (editing) R.string.done else R.string.reorder))
                     }
                 }
                 if (custom != null) {
                     Box {
-                        IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = "Playlist options") }
+                        IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.playlist_options)) }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                             DropdownMenuItem(
-                                text = { Text("Rename") },
+                                text = { Text(stringResource(R.string.rename)) },
                                 leadingIcon = { Icon(Icons.Rounded.DriveFileRenameOutline, contentDescription = null) },
                                 onClick = {
                                     menu = false
@@ -107,7 +111,7 @@ fun PlaylistDetailScreen(ref: PlaylistRef, onBack: () -> Unit) {
                                 },
                             )
                             DropdownMenuItem(
-                                text = { Text("Delete playlist") },
+                                text = { Text(stringResource(R.string.delete_playlist)) },
                                 leadingIcon = { Icon(Icons.Rounded.Delete, contentDescription = null) },
                                 onClick = {
                                     menu = false
@@ -122,8 +126,8 @@ fun PlaylistDetailScreen(ref: PlaylistRef, onBack: () -> Unit) {
         item(key = "hero") {
             CollectionHero(
                 cover = tracks.firstOrNull()?.art,
-                title = loaded.name,
-                subtitle = "${songCount(tracks.size)} · ${formatTotal(tracks.sumOf { it.durationMs })}",
+                title = ref.displayName(loaded.name),
+                subtitle = "${songCount(context, tracks.size)} · ${formatTotal(context, tracks.sumOf { it.durationMs })}",
                 tracks = tracks,
                 player = graph.player,
             )
@@ -132,8 +136,8 @@ fun PlaylistDetailScreen(ref: PlaylistRef, onBack: () -> Unit) {
             item(key = "empty") {
                 EmptyState(
                     Icons.Rounded.MusicOff,
-                    "Nothing here yet",
-                    if (ref == PlaylistRef.Favorites) "Tap the heart in Now Playing to collect songs here." else "Long-press songs in Songs to add them.",
+                    stringResource(R.string.nothing_here_yet),
+                    stringResource(if (ref == PlaylistRef.Favorites) R.string.favorites_empty_hint else R.string.playlist_empty_hint),
                     Modifier.height(280.dp),
                 )
             }
@@ -144,7 +148,7 @@ fun PlaylistDetailScreen(ref: PlaylistRef, onBack: () -> Unit) {
                 isCurrent = playback.current?.track?.id == track.id,
                 onPlayNext = {
                     graph.player.playNext(listOf(track.id))
-                    actions.notify("Playing next: ${track.title}")
+                    actions.notify(context.getString(R.string.playing_next, track.title))
                 },
                 onClick = { graph.player.play(tracks.map { it.id }, index) },
                 modifier = Modifier.animateItem(),
@@ -155,23 +159,23 @@ fun PlaylistDetailScreen(ref: PlaylistRef, onBack: () -> Unit) {
                                 playlists.moveAfter(custom.id, track.id, if (index >= 2) tracks[index - 2].id else null)
                                 null
                             }
-                        }, enabled = index > 0) { Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = "Move up") }
+                        }, enabled = index > 0) { Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = stringResource(R.string.move_up)) }
                         IconButton(onClick = {
                             actions.launch {
                                 playlists.moveAfter(custom.id, track.id, tracks[index + 1].id)
                                 null
                             }
-                        }, enabled = index < tracks.lastIndex) { Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Move down") }
+                        }, enabled = index < tracks.lastIndex) { Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = stringResource(R.string.move_down)) }
                         IconButton(onClick = {
                             val previous = tracks.getOrNull(index - 1)?.id
                             actions.launchUndoable(
-                                message = "Removed ${track.title}",
+                                message = context.getString(R.string.removed_item, track.title),
                                 undo = {
                                     playlists.add(custom.id, listOf(track.id))
                                     playlists.moveAfter(custom.id, track.id, previous)
                                 },
                             ) { playlists.remove(custom.id, listOf(track.id)) }
-                        }) { Icon(Icons.Rounded.Close, contentDescription = "Remove from playlist") }
+                        }) { Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.remove_from_playlist)) }
                     }
                 },
             )
@@ -180,8 +184,8 @@ fun PlaylistDetailScreen(ref: PlaylistRef, onBack: () -> Unit) {
 
     if (renaming && custom != null) {
         PlaylistNameDialog(
-            title = "Rename playlist",
-            confirmLabel = "Rename",
+            title = stringResource(R.string.rename_playlist),
+            confirmLabel = stringResource(R.string.rename),
             initial = loaded.name,
             onConfirm = { name ->
                 renaming = false
@@ -198,7 +202,7 @@ fun PlaylistDetailScreen(ref: PlaylistRef, onBack: () -> Unit) {
             deleting = false
             actions.launch {
                 playlists.delete(custom.id)
-                "Deleted ${loaded.name}"
+                context.getString(R.string.deleted_item, loaded.name)
             }
             onBack()
         }
@@ -245,7 +249,7 @@ fun CollectionHero(
             ) {
                 Icon(Icons.Rounded.PlayArrow, contentDescription = null)
                 Spacer(Modifier.width(6.dp))
-                Text("Play")
+                Text(stringResource(R.string.play))
             }
             FilledTonalButton(
                 onClick = { player.play(ids, ids.indices.random(), PlayMode.Shuffle) },
@@ -254,7 +258,7 @@ fun CollectionHero(
             ) {
                 Icon(Icons.Rounded.Shuffle, contentDescription = null)
                 Spacer(Modifier.width(6.dp))
-                Text("Shuffle")
+                Text(stringResource(R.string.shuffle))
             }
         }
         extra()

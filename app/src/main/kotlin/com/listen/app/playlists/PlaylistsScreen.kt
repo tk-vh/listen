@@ -56,9 +56,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.listen.app.R
 import com.listen.app.artwork.ArtworkImage
 import com.listen.app.theme.tabular
 import com.listen.app.ui.LocalActions
@@ -76,6 +80,7 @@ import kotlinx.coroutines.launch
 fun PlaylistsScreen(onOpen: (PlaylistRef) -> Unit) {
     val graph = LocalAppGraph.current
     val actions = LocalActions.current
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val summaries by graph.playlists.summaries.collectAsStateWithLifecycle(emptyList())
     val snapshot by graph.library.snapshot.collectAsStateWithLifecycle()
@@ -89,7 +94,7 @@ fun PlaylistsScreen(onOpen: (PlaylistRef) -> Unit) {
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalContentBottom.current)) {
         item(key = "header") {
-            ScreenHeader("Playlists", subtitle = if (custom.size == 1) "1 playlist" else "${custom.size} playlists")
+            ScreenHeader(stringResource(R.string.playlists), subtitle = pluralStringResource(R.plurals.playlist_count, custom.size, custom.size))
         }
         item(key = "pinned") {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -114,18 +119,18 @@ fun PlaylistsScreen(onOpen: (PlaylistRef) -> Unit) {
                 FilledTonalButton(onClick = { creating = true }, modifier = Modifier.weight(1f)) {
                     Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("New playlist")
+                    Text(stringResource(R.string.new_playlist))
                 }
                 FilledTonalButton(onClick = { pickingArtist = true }, modifier = Modifier.weight(1f)) {
                     Icon(Icons.Rounded.Person, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("By artist")
+                    Text(stringResource(R.string.by_artist))
                 }
             }
         }
         item(key = "yours") {
             Text(
-                "Your playlists",
+                stringResource(R.string.your_playlists),
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.padding(start = 20.dp, top = 20.dp, bottom = 4.dp),
             )
@@ -133,7 +138,7 @@ fun PlaylistsScreen(onOpen: (PlaylistRef) -> Unit) {
         if (custom.isEmpty()) {
             item(key = "none") {
                 Text(
-                    "Create one above, or long-press songs in Songs to add several at once.",
+                    stringResource(R.string.playlists_empty_hint),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
@@ -153,8 +158,8 @@ fun PlaylistsScreen(onOpen: (PlaylistRef) -> Unit) {
 
     if (creating) {
         PlaylistNameDialog(
-            title = "New playlist",
-            confirmLabel = "Create",
+            title = stringResource(R.string.new_playlist),
+            confirmLabel = stringResource(R.string.create),
             onConfirm = { name ->
                 creating = false
                 scope.launch {
@@ -169,7 +174,7 @@ fun PlaylistsScreen(onOpen: (PlaylistRef) -> Unit) {
             pickingArtist = false
             scope.launch {
                 actions.attempt { playlists.createFromArtist(artist.name) }?.let {
-                    actions.notify("Created ${artist.name.display} with ${songCount(artist.trackCount)}")
+                    actions.notify(context.getString(R.string.created_artist_playlist, artist.name.display, songCount(context, artist.trackCount)))
                     onOpen(PlaylistRef.Custom(it))
                 }
             }
@@ -178,8 +183,8 @@ fun PlaylistsScreen(onOpen: (PlaylistRef) -> Unit) {
     renaming?.let { summary ->
         val ref = summary.ref as PlaylistRef.Custom
         PlaylistNameDialog(
-            title = "Rename playlist",
-            confirmLabel = "Rename",
+            title = stringResource(R.string.rename_playlist),
+            confirmLabel = stringResource(R.string.rename),
             initial = summary.name,
             onConfirm = { name ->
                 renaming = null
@@ -196,10 +201,18 @@ fun PlaylistsScreen(onOpen: (PlaylistRef) -> Unit) {
             deleting = null
             actions.launch {
                 playlists.delete((summary.ref as PlaylistRef.Custom).id)
-                "Deleted ${summary.name}"
+                context.getString(R.string.deleted_item, summary.name)
             }
         }
     }
+}
+
+/** :data names the pinned playlists in English; show them in the UI language instead. */
+@Composable
+fun PlaylistRef.displayName(stored: String): String = when (this) {
+    PlaylistRef.AllSongs -> stringResource(R.string.all_songs)
+    PlaylistRef.Favorites -> stringResource(R.string.favorites)
+    is PlaylistRef.Custom -> stored
 }
 
 @Composable
@@ -207,22 +220,23 @@ fun DeletePlaylistDialog(name: String, onDismiss: () -> Unit, onConfirm: () -> U
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Rounded.Delete, contentDescription = null) },
-        title = { Text("Delete \u201c$name\u201d?") },
-        text = { Text("This removes the playlist only. Your audio files stay on the device and are never deleted.") },
-        confirmButton = { TextButton(onClick = onConfirm) { Text("Delete playlist") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        title = { Text(stringResource(R.string.delete_playlist_title, name)) },
+        text = { Text(stringResource(R.string.delete_playlist_body)) },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.delete_playlist)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
 
 @Composable
 private fun PinnedCard(summary: PlaylistSummary, icon: ImageVector, brush: Brush, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
     Card(onClick = onClick, shape = RoundedCornerShape(24.dp), modifier = modifier) {
         Box(Modifier.fillMaxWidth().height(128.dp).background(brush).padding(16.dp)) {
             Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))
             Column(Modifier.align(Alignment.BottomStart)) {
-                Text(summary.name, style = MaterialTheme.typography.titleLarge, color = Color.White, maxLines = 1)
+                Text(summary.ref.displayName(summary.name), style = MaterialTheme.typography.titleLarge, color = Color.White, maxLines = 1)
                 Text(
-                    "${songCount(summary.trackCount)} · ${formatTotal(summary.durationMs)}",
+                    "${songCount(context, summary.trackCount)} · ${formatTotal(context, summary.durationMs)}",
                     style = MaterialTheme.typography.labelMedium.tabular(),
                     color = Color.White.copy(alpha = 0.85f),
                     maxLines = 1,
@@ -234,11 +248,12 @@ private fun PinnedCard(summary: PlaylistSummary, icon: ImageVector, brush: Brush
 
 @Composable
 private fun PlaylistRow(summary: PlaylistSummary, onClick: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
     var menu by remember { mutableStateOf(false) }
     ListItem(
         headlineContent = { Text(summary.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         supportingContent = {
-            Text("${songCount(summary.trackCount)} · ${formatTotal(summary.durationMs)}", style = MaterialTheme.typography.bodyMedium.tabular())
+            Text("${songCount(context, summary.trackCount)} · ${formatTotal(context, summary.durationMs)}", style = MaterialTheme.typography.bodyMedium.tabular())
         },
         leadingContent = {
             if (summary.cover != null) {
@@ -252,10 +267,10 @@ private fun PlaylistRow(summary: PlaylistSummary, onClick: () -> Unit, onRename:
         },
         trailingContent = {
             Box {
-                IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = "Playlist options") }
+                IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.playlist_options)) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(
-                        text = { Text("Rename") },
+                        text = { Text(stringResource(R.string.rename)) },
                         leadingIcon = { Icon(Icons.Rounded.DriveFileRenameOutline, contentDescription = null) },
                         onClick = {
                             menu = false
@@ -263,7 +278,7 @@ private fun PlaylistRow(summary: PlaylistSummary, onClick: () -> Unit, onRename:
                         },
                     )
                     DropdownMenuItem(
-                        text = { Text("Delete playlist") },
+                        text = { Text(stringResource(R.string.delete_playlist)) },
                         leadingIcon = { Icon(Icons.Rounded.Delete, contentDescription = null) },
                         onClick = {
                             menu = false
@@ -282,14 +297,15 @@ private fun PlaylistRow(summary: PlaylistSummary, onClick: () -> Unit, onRename:
 @Composable
 private fun ArtistPickerSheet(artists: List<ArtistSummary>, onDismiss: () -> Unit, onPick: (ArtistSummary) -> Unit) {
     var filter by rememberSaveable { mutableStateOf("") }
+    val context = LocalContext.current
     val shown = remember(artists, filter) {
         if (filter.isBlank()) artists else artists.filter { it.name.display.contains(filter.trim(), ignoreCase = true) }
     }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.padding(horizontal = 24.dp)) {
-            Text("Create by artist", style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(R.string.create_by_artist), style = MaterialTheme.typography.titleLarge)
             Text(
-                "One tap makes a playlist of every song by that artist.",
+                stringResource(R.string.create_by_artist_body),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -297,7 +313,7 @@ private fun ArtistPickerSheet(artists: List<ArtistSummary>, onDismiss: () -> Uni
                 value = filter,
                 onValueChange = { filter = it },
                 leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                placeholder = { Text("Find an artist") },
+                placeholder = { Text(stringResource(R.string.find_artist)) },
                 singleLine = true,
                 shape = RoundedCornerShape(28.dp),
                 modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
@@ -307,9 +323,9 @@ private fun ArtistPickerSheet(artists: List<ArtistSummary>, onDismiss: () -> Uni
             items(shown, key = { it.name.key }) { artist ->
                 ListItem(
                     headlineContent = { Text(artist.name.display, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    supportingContent = { Text(songCount(artist.trackCount), style = MaterialTheme.typography.bodyMedium.tabular()) },
+                    supportingContent = { Text(songCount(context, artist.trackCount), style = MaterialTheme.typography.bodyMedium.tabular()) },
                     leadingContent = { ArtworkImage(artist.cover, Modifier.size(48.dp), shape = CircleShape) },
-                    trailingContent = { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, contentDescription = "Create playlist") },
+                    trailingContent = { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, contentDescription = stringResource(R.string.create_playlist)) },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     modifier = Modifier.clickable { onPick(artist) },
                 )

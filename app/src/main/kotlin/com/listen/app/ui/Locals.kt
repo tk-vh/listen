@@ -1,5 +1,6 @@
 package com.listen.app.ui
 
+import android.content.Context
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -8,6 +9,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.listen.app.AppGraph
+import com.listen.app.R
 import com.listen.domain.ScanReport
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -25,7 +27,7 @@ val LocalContentBottom = staticCompositionLocalOf<Dp> { 0.dp }
  * cancels a half-done write; the outcome or failure is reported through the shared snackbar.
  */
 @Stable
-class Actions(private val graph: AppGraph, val snackbar: SnackbarHostState, private val ui: CoroutineScope) {
+class Actions(private val context: Context, private val graph: AppGraph, val snackbar: SnackbarHostState, private val ui: CoroutineScope) {
     /** [block] returns the confirmation to show, or null for none. */
     fun launch(block: suspend AppGraph.() -> String?) {
         ui.launch { attempt { block().orEmpty() }?.takeIf { it.isNotEmpty() }?.let { snackbar.showSnackbar(it, duration = SnackbarDuration.Short) } }
@@ -34,7 +36,7 @@ class Actions(private val graph: AppGraph, val snackbar: SnackbarHostState, priv
     fun launchUndoable(message: String, undo: suspend AppGraph.() -> Unit, block: suspend AppGraph.() -> Unit) {
         ui.launch {
             attempt(block) ?: return@launch
-            val result = snackbar.showSnackbar(message, actionLabel = "Undo", duration = SnackbarDuration.Short)
+            val result = snackbar.showSnackbar(message, actionLabel = context.getString(R.string.undo), duration = SnackbarDuration.Short)
             if (result == SnackbarResult.ActionPerformed) attempt(undo)
         }
     }
@@ -49,16 +51,16 @@ class Actions(private val graph: AppGraph, val snackbar: SnackbarHostState, priv
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        ui.launch { snackbar.showSnackbar("Something went wrong: ${e.message ?: e.javaClass.simpleName}") }
+        ui.launch { snackbar.showSnackbar(context.getString(R.string.error_generic, e.message ?: e.javaClass.simpleName)) }
         null
     }
 }
 
-fun rescanMessage(report: ScanReport): String {
+fun rescanMessage(context: Context, report: ScanReport): String {
     val parts = buildList {
-        if (report.added > 0) add("${report.added} new")
-        if (report.updated + report.remapped > 0) add("${report.updated + report.remapped} updated")
-        if (report.removed > 0) add("${report.removed} removed")
+        if (report.added > 0) add(context.getString(R.string.rescan_new, report.added))
+        if (report.updated + report.remapped > 0) add(context.getString(R.string.rescan_updated, report.updated + report.remapped))
+        if (report.removed > 0) add(context.getString(R.string.rescan_removed, report.removed))
     }
-    return if (parts.isEmpty()) "Library is up to date" else "Rescanned: " + parts.joinToString(" · ")
+    return if (parts.isEmpty()) context.getString(R.string.rescan_up_to_date) else context.getString(R.string.rescan_result, parts.joinToString(" · "))
 }

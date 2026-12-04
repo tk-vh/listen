@@ -1,0 +1,236 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Listen</string>
+
+    <!-- Shared -->
+    <string name="back">戻る</string>
+    <string name="cancel">キャンセル</string>
+    <string name="undo">元に戻す</string>
+    <string name="selected">選択済み</string>
+    <string name="unknown_artist">不明なアーティスト</string>
+    <string name="label_value">%1$s：%2$s</string>
+    <plurals name="song_count">
+        <item quantity="other">%d 曲</item>
+    </plurals>
+    <plurals name="playlist_count">
+        <item quantity="other">%d 件のプレイリスト</item>
+    </plurals>
+    <plurals name="rule_count">
+        <item quantity="other">%d 件のルール</item>
+    </plurals>
+    <string name="duration_hours_minutes">%1$d 時間 %2$d 分</string>
+    <string name="duration_minutes">%1$d 分</string>
+    <string name="songs_hidden">%1$sが非表示</string>
+    <string name="error_generic">問題が発生しました：%1$s</string>
+    <string name="playing_next">次に再生：%1$s</string>
+    <string name="hid_item">%1$sを非表示にしました</string>
+    <string name="deleted_item">%1$sを削除しました</string>
+    <string name="removed_item">%1$sを削除しました</string>
+
+    <!-- Navigation -->
+    <string name="songs">曲</string>
+    <string name="playlists">プレイリスト</string>
+    <string name="settings">設定</string>
+
+    <!-- Library access -->
+    <string name="access_title">Listen で音楽を見つけましょう</string>
+    <string name="access_body">Listen はこのデバイス上の音声ファイルを再生します。ファイルを読み取るには許可が必要です。データがスマートフォンの外に送信されることはありません。</string>
+    <string name="allow_access">アクセスを許可</string>
+
+    <!-- Rescan -->
+    <string name="rescan">再スキャン</string>
+    <string name="rescan_library">ライブラリを再スキャン</string>
+    <string name="rescan_library_body">新規・変更・削除された音声ファイルを検出します</string>
+    <string name="rescan_up_to_date">ライブラリは最新です</string>
+    <string name="rescan_result">再スキャン完了：%1$s</string>
+    <string name="rescan_new">%1$d 件追加</string>
+    <string name="rescan_updated">%1$d 件更新</string>
+    <string name="rescan_removed">%1$d 件削除</string>
+
+    <!-- Track rows -->
+    <string name="playing">再生中</string>
+    <string name="play_next">次に再生</string>
+
+    <!-- Songs -->
+    <string name="search_songs">曲、アーティスト、ジャンルを検索</string>
+    <string name="clear_search">検索をクリア</string>
+    <string name="ascending">昇順</string>
+    <string name="descending">降順</string>
+    <string name="shuffle">シャッフル</string>
+    <string name="sort_title">タイトル</string>
+    <string name="sort_artist">アーティスト</string>
+    <string name="sort_date_added">追加日</string>
+    <string name="sort_duration">長さ</string>
+    <string name="sort_year">年</string>
+    <string name="sort_genre">ジャンル</string>
+    <string name="sort_file_name">ファイル名</string>
+    <string name="no_music_title">音楽が見つかりません</string>
+    <string name="no_music_body">Listen はこのデバイスに保存された音声ファイルを再生します。音楽を追加するか、設定でブラックリストを確認してください。</string>
+    <string name="no_matches">一致する項目なし</string>
+    <string name="no_matches_body">「%1$s」に一致する項目はありません。</string>
+    <string name="clear_selection">選択を解除</string>
+    <string name="selected_count">%1$d 曲を選択中</string>
+    <string name="select_all">すべて選択</string>
+    <string name="add_to">追加先…</string>
+    <string name="favorite">お気に入り</string>
+    <string name="unfavorite">解除</string>
+    <string name="edit_tags">タグを編集</string>
+    <string name="blacklist">ブラックリスト</string>
+    <!-- The batch bar gives each label 76dp, about six Japanese characters. -->
+    <string name="blacklist_action">非表示</string>
+    <string name="will_play_next">%1$sを次に再生します</string>
+    <string name="added_to_favorites">%1$sをお気に入りに追加しました</string>
+    <string name="removed_from_favorites">%1$sをお気に入りから削除しました</string>
+
+    <!-- Playlists -->
+    <string name="all_songs">すべての曲</string>
+    <string name="favorites">お気に入り</string>
+    <string name="new_playlist">新規プレイリスト</string>
+    <string name="by_artist">アーティスト別</string>
+    <string name="your_playlists">マイプレイリスト</string>
+    <string name="playlists_empty_hint">上のボタンで作成するか、「曲」で曲を長押ししてまとめて追加できます。</string>
+    <string name="create">作成</string>
+    <string name="create_playlist">プレイリストを作成</string>
+    <string name="rename">名前を変更</string>
+    <string name="rename_playlist">プレイリスト名を変更</string>
+    <string name="delete_playlist">プレイリストを削除</string>
+    <string name="delete_playlist_title">「%1$s」を削除しますか？</string>
+    <string name="delete_playlist_body">プレイリストのみが削除されます。音声ファイルはデバイスに残り、削除されることはありません。</string>
+    <string name="playlist_options">プレイリストのオプション</string>
+    <string name="create_by_artist">アーティストから作成</string>
+    <string name="create_by_artist_body">ワンタップで、そのアーティストの全曲を含むプレイリストを作成します。</string>
+    <string name="find_artist">アーティストを検索</string>
+    <string name="created_artist_playlist">「%1$s」を作成しました（%2$s）</string>
+    <string name="playlist_name">名前</string>
+    <string name="add_songs_to">%1$sの追加先…</string>
+    <string name="added_to">「%1$s」に追加しました</string>
+    <string name="created_item">「%1$s」を作成しました</string>
+    <string name="done">完了</string>
+    <string name="reorder">並べ替え</string>
+    <string name="move_up">上へ移動</string>
+    <string name="move_down">下へ移動</string>
+    <string name="remove_from_playlist">プレイリストから削除</string>
+    <string name="nothing_here_yet">まだ何もありません</string>
+    <string name="favorites_empty_hint">再生中の画面でハートをタップすると、ここに曲が集まります。</string>
+    <string name="playlist_empty_hint">「曲」で曲を長押しして追加します。</string>
+    <string name="play">再生</string>
+    <string name="save_as_playlist">プレイリストとして保存</string>
+    <string name="saved_as_playlist">%1$sをプレイリストとして保存しました</string>
+    <string name="no_songs">曲がありません</string>
+    <string name="no_artist_songs_body">%1$sの表示中の曲はありません。</string>
+
+    <!-- Player -->
+    <string name="pause">一時停止</string>
+    <string name="next">次へ</string>
+    <string name="previous">前へ</string>
+    <string name="collapse">折りたたむ</string>
+    <string name="now_playing_label">再生中</string>
+    <string name="queue_position">%1$d / %2$d</string>
+    <string name="hide_cover">カバーを非表示</string>
+    <string name="show_cover">カバーを表示</string>
+    <string name="next_track">次：%1$s</string>
+    <string name="queue">キュー</string>
+    <string name="add_to_favorites">お気に入りに追加</string>
+    <string name="remove_from_favorites">お気に入りから削除</string>
+    <string name="repeat_all">全曲リピート</string>
+    <string name="repeat_one">1曲リピート</string>
+    <string name="queue_up_next">このあと %1$s · %2$s</string>
+    <string name="now_playing">再生中</string>
+    <string name="remove_from_queue">キューから削除</string>
+
+    <!-- Sleep timer -->
+    <string name="sleep_timer">スリープタイマー</string>
+    <string name="end_of_track">曲の終了時</string>
+    <string name="sleep_end_short">曲末</string>
+    <string name="sleep_custom">カスタム：%1$d 分</string>
+    <string name="sleep_start">%1$d 分のタイマーを開始</string>
+    <string name="sleep_fading">フェードアウト中…</string>
+    <string name="sleep_pauses_at_end">タイマー終了時に再生を一時停止します</string>
+    <string name="sleep_pauses_after_track">現在の曲の終了後に再生を一時停止します</string>
+    <string name="sleep_extend">+5 分</string>
+    <string name="sleep_cancel">タイマーを解除</string>
+    <string name="sleep_compact_minutes">%1$d分</string>
+    <string name="sleep_compact_seconds">%1$d秒</string>
+
+    <!-- Blacklist -->
+    <string name="internal_storage">内部ストレージ</string>
+    <string name="restored">復元しました</string>
+    <string name="restored_everything">すべて復元しました</string>
+    <string name="active_rules">有効なルール（%1$d）</string>
+    <string name="device_folders">デバイスのフォルダ</string>
+    <string name="nothing_hidden">非表示の項目はありません</string>
+    <string name="nothing_hidden_body">「曲」で長押しして曲をブラックリストに追加するか、「デバイスのフォルダ」でフォルダごと非表示にできます。ファイルが削除されることはありません。</string>
+    <string name="restore_all">すべて復元</string>
+    <string name="restore">復元</string>
+    <string name="hide">非表示</string>
+    <string name="folder_hidden">フォルダ · %1$sが非表示</string>
+    <string name="hidden_songs">非表示 · %1$s</string>
+    <string name="hidden_by">%1$sにより非表示</string>
+
+    <!-- Tag editor -->
+    <string name="field_title">タイトル</string>
+    <string name="field_artist">アーティスト</string>
+    <string name="field_album">アルバム</string>
+    <string name="field_genre">ジャンル</string>
+    <string name="field_year">年</string>
+    <string name="field_track_number">トラック番号</string>
+    <string name="field_disc_number">ディスク番号</string>
+    <string name="field_composer">作曲者</string>
+    <string name="field_comment">コメント</string>
+    <string name="field_lyrics">歌詞</string>
+    <string name="tag_unsupported_format">%1$s ファイルにはタグを付けられません</string>
+    <string name="tag_file_missing">ファイルが存在しません</string>
+    <string name="tag_read_only">ファイルは読み取り専用です</string>
+    <string name="tag_out_of_space">安全に書き込むための空き容量が不足しています</string>
+    <string name="tag_changed_elsewhere">別のアプリがこのファイルを変更しました。エディタを開き直してください</string>
+    <string name="tag_io_error">ファイルに書き込めませんでした：%1$s</string>
+    <string name="tag_invalid_year">年は 1〜9999 の数値で入力してください</string>
+    <string name="tag_invalid_number">3 や 3/12 のような数値を入力してください</string>
+    <string name="no_songs_selected">曲が選択されていません。</string>
+    <string name="couldnt_read_tags">タグを読み取れませんでした</string>
+    <string name="tag_consent_denied">これらのファイルを変更するには Listen への許可が必要です</string>
+    <string name="tags_saved">タグを保存しました</string>
+    <string name="saved_files">%1$d 件のファイルを保存しました</string>
+    <string name="couldnt_read_image">その画像を読み取れませんでした</string>
+    <string name="edit_songs">%1$d 曲を編集</string>
+    <string name="changes_apply_to_all">選択したすべてのファイルに変更が適用されます</string>
+    <string name="save">保存</string>
+    <string name="files_cant_be_edited">これらのファイルは編集できません</string>
+    <string name="some_files_cant_be_edited">%2$d 件中 %1$d 件のファイルは編集できません</string>
+    <string name="saved_partial">%1$d 件を保存、%2$d 件が失敗</string>
+    <string name="mixed_values">複数の値</string>
+    <string name="will_be_cleared">クリアされます</string>
+    <string name="will_be_cleared_all">%1$d 件すべてのファイルでクリアされます</string>
+    <string name="mixed_hint">ファイルごとに異なります。空欄のままにすると維持されます</string>
+    <string name="revert_field">%1$sを元に戻す</string>
+    <string name="new_cover">新しいカバー</string>
+    <string name="no_cover">カバーなし</string>
+    <string name="cover_art">カバー</string>
+    <string name="cover_new">新しい画像が埋め込まれます</string>
+    <string name="cover_removed">カバーが削除されます</string>
+    <string name="cover_mixed">ファイルごとにカバーが異なります</string>
+    <string name="cover_none">埋め込みカバーなし</string>
+    <string name="cover_embedded">ファイルに埋め込み済み</string>
+    <string name="choose">選択</string>
+    <string name="remove">削除</string>
+    <string name="song_fallback">曲 %1$d</string>
+    <string name="and_more">ほか %1$d 件</string>
+
+    <!-- Settings -->
+    <string name="theme_studio">テーマスタジオ</string>
+    <string name="theme_classic">クラシック</string>
+    <string name="theme_wallpaper">壁紙</string>
+    <string name="theme_midnight">ミッドナイト</string>
+    <string name="theme_paper">ペーパー</string>
+    <string name="theme_sunset">サンセット</string>
+    <string name="theme_forest">フォレスト</string>
+    <string name="brightness_auto">自動</string>
+    <string name="brightness_light">ライト</string>
+    <string name="brightness_dark">ダーク</string>
+    <string name="brightness_amoled">AMOLED</string>
+    <string name="library">ライブラリ</string>
+    <string name="artists">アーティスト</string>
+    <string name="folders">フォルダ</string>
+    <string name="playtime">再生時間</string>
+    <string name="settings_note">Listen が音声ファイルを削除することはありません。プレイリストとブラックリストは表示内容を変えるだけです。</string>
+</resources>

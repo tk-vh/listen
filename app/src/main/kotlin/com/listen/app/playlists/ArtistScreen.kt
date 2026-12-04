@@ -19,8 +19,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.listen.app.R
 import com.listen.app.ui.EmptyState
 import com.listen.app.ui.LocalActions
 import com.listen.app.ui.LocalAppGraph
@@ -38,6 +41,7 @@ import kotlinx.coroutines.launch
 fun ArtistScreen(artist: ArtistName, onBack: () -> Unit, onOpenPlaylist: (PlaylistRef) -> Unit) {
     val graph = LocalAppGraph.current
     val actions = LocalActions.current
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snapshot by graph.library.snapshot.collectAsStateWithLifecycle()
     val playback by graph.player.state.collectAsStateWithLifecycle()
@@ -49,7 +53,7 @@ fun ArtistScreen(artist: ArtistName, onBack: () -> Unit, onOpenPlaylist: (Playli
             CollectionHero(
                 cover = tracks.firstOrNull()?.art,
                 title = artist.display,
-                subtitle = "${songCount(tracks.size)} · ${formatTotal(tracks.sumOf { it.durationMs })}",
+                subtitle = "${songCount(context, tracks.size)} · ${formatTotal(context, tracks.sumOf { it.durationMs })}",
                 tracks = tracks,
                 player = graph.player,
             ) {
@@ -58,7 +62,7 @@ fun ArtistScreen(artist: ArtistName, onBack: () -> Unit, onOpenPlaylist: (Playli
                     onClick = {
                         scope.launch {
                             actions.attempt { playlists.createFromArtist(artist) }?.let {
-                                actions.notify("Saved ${artist.display} as a playlist")
+                                actions.notify(context.getString(R.string.saved_as_playlist, artist.display))
                                 onOpenPlaylist(PlaylistRef.Custom(it))
                             }
                         }
@@ -68,13 +72,13 @@ fun ArtistScreen(artist: ArtistName, onBack: () -> Unit, onOpenPlaylist: (Playli
                 ) {
                     Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Save as playlist")
+                    Text(stringResource(R.string.save_as_playlist))
                 }
             }
         }
         if (tracks.isEmpty()) {
             item(key = "empty") {
-                EmptyState(Icons.Rounded.PersonOff, "No songs", "No visible songs credit ${artist.display}.", Modifier.height(280.dp))
+                EmptyState(Icons.Rounded.PersonOff, stringResource(R.string.no_songs), stringResource(R.string.no_artist_songs_body, artist.display), Modifier.height(280.dp))
             }
         }
         itemsIndexed(tracks, key = { _, t -> t.id.raw }, contentType = { _, _ -> "track" }) { index, track ->
@@ -83,7 +87,7 @@ fun ArtistScreen(artist: ArtistName, onBack: () -> Unit, onOpenPlaylist: (Playli
                 isCurrent = playback.current?.track?.id == track.id,
                 onPlayNext = {
                     graph.player.playNext(listOf(track.id))
-                    actions.notify("Playing next: ${track.title}")
+                    actions.notify(context.getString(R.string.playing_next, track.title))
                 },
                 onClick = { graph.player.play(tracks.map { it.id }, index) },
                 modifier = Modifier.animateItem(),

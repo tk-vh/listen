@@ -33,9 +33,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.listen.app.R
 import com.listen.app.artwork.ArtworkImage
 import com.listen.app.theme.tabular
 import com.listen.app.ui.formatTotal
@@ -49,13 +52,14 @@ import com.listen.playback.QueueRow
 @Composable
 fun QueueSheet(state: PlaybackState, player: Player, onDismiss: () -> Unit) {
     val haptics = LocalHapticFeedback.current
+    val context = LocalContext.current
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = (state.currentIndex - 1).coerceAtLeast(0))
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.padding(horizontal = 24.dp)) {
-            Text("Queue", style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(R.string.queue), style = MaterialTheme.typography.titleLarge)
             val upcoming = state.queue.drop(state.currentIndex + 1)
             Text(
-                "${songCount(upcoming.size)} up next · ${formatTotal(upcoming.sumOf { it.track.durationMs })}",
+                stringResource(R.string.queue_up_next, songCount(context, upcoming.size), formatTotal(context, upcoming.sumOf { it.track.durationMs })),
                 style = MaterialTheme.typography.bodyMedium.tabular(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -118,23 +122,23 @@ private fun QueueItem(
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (isCurrent) {
-                    Icon(Icons.Rounded.GraphicEq, contentDescription = "Now playing", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Rounded.GraphicEq, contentDescription = stringResource(R.string.now_playing), tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
                 }
                 Text(row.track.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Text(
-                "${row.track.artist ?: "Unknown artist"} · ${formatClock(row.track.durationMs)}",
+                "${row.track.artist ?: stringResource(R.string.unknown_artist)} · ${formatClock(row.track.durationMs)}",
                 style = MaterialTheme.typography.bodySmall.tabular(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        IconButton(onClick = onMoveUp, enabled = canMoveUp) { Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = "Move up") }
-        IconButton(onClick = onMoveDown, enabled = canMoveDown) { Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Move down") }
+        IconButton(onClick = onMoveUp, enabled = canMoveUp) { Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = stringResource(R.string.move_up)) }
+        IconButton(onClick = onMoveDown, enabled = canMoveDown) { Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = stringResource(R.string.move_down)) }
         IconButton(onClick = onRemove, enabled = !isCurrent || canMoveUp || canMoveDown) {
-            Icon(Icons.Rounded.Close, contentDescription = "Remove from queue")
+            Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.remove_from_queue))
         }
     }
 }

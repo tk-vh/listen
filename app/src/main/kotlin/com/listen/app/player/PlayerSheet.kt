@@ -103,6 +103,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -110,6 +111,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.listen.app.R
 import com.listen.app.artwork.ArtSize
 import com.listen.app.artwork.ArtworkImage
 import com.listen.app.theme.tabular
@@ -428,7 +430,7 @@ private fun MiniPlayer(playback: State<PlaybackState>, row: QueueRow, player: Pl
         Column(Modifier.weight(1f)) {
             Text(row.track.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                row.track.artist ?: "Unknown artist",
+                row.track.artist ?: stringResource(R.string.unknown_artist),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -439,12 +441,12 @@ private fun MiniPlayer(playback: State<PlaybackState>, row: QueueRow, player: Pl
             haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
             player.toggle()
         }) {
-            Icon(if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, contentDescription = if (state.isPlaying) "Pause" else "Play")
+            Icon(if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, contentDescription = stringResource(if (state.isPlaying) R.string.pause else R.string.play))
         }
         IconButton(onClick = {
             haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
             player.next()
-        }) { Icon(Icons.Rounded.SkipNext, contentDescription = "Next") }
+        }) { Icon(Icons.Rounded.SkipNext, contentDescription = stringResource(R.string.next)) }
     }
 }
 
@@ -477,18 +479,18 @@ private fun NowPlaying(
                 .verticalSwipe(enabled = expanded, onSwipeUp = onToggleArt, onSwipeDown = onCollapse),
         ) {
             Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onCollapse) { Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Collapse", modifier = Modifier.size(32.dp)) }
+                IconButton(onClick = onCollapse) { Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = stringResource(R.string.collapse), modifier = Modifier.size(32.dp)) }
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("NOW PLAYING", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.7f))
+                    Text(stringResource(R.string.now_playing_label), style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.7f))
                     Text(
-                        "${state.currentIndex + 1} of ${state.queue.size}",
+                        stringResource(R.string.queue_position, state.currentIndex + 1, state.queue.size),
                         style = MaterialTheme.typography.labelLarge.tabular(),
                     )
                 }
                 IconButton(onClick = onToggleArt) {
                     Icon(
                         if (artVisible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                        contentDescription = if (artVisible) "Hide cover" else "Show cover",
+                        contentDescription = stringResource(if (artVisible) R.string.hide_cover else R.string.show_cover),
                         modifier = Modifier.size(22.dp),
                     )
                 }
@@ -514,7 +516,7 @@ private fun NowPlaying(
                     IconButton(onClick = {
                         haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
                         player.previous()
-                    }, modifier = Modifier.size(56.dp)) { Icon(Icons.Rounded.SkipPrevious, contentDescription = "Previous", modifier = Modifier.size(40.dp)) }
+                    }, modifier = Modifier.size(56.dp)) { Icon(Icons.Rounded.SkipPrevious, contentDescription = stringResource(R.string.previous), modifier = Modifier.size(40.dp)) }
                     PlayPauseButton(state.isPlaying) {
                         haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
                         player.toggle()
@@ -522,7 +524,7 @@ private fun NowPlaying(
                     IconButton(onClick = {
                         haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
                         player.next()
-                    }, modifier = Modifier.size(56.dp)) { Icon(Icons.Rounded.SkipNext, contentDescription = "Next", modifier = Modifier.size(40.dp)) }
+                    }, modifier = Modifier.size(56.dp)) { Icon(Icons.Rounded.SkipNext, contentDescription = stringResource(R.string.next), modifier = Modifier.size(40.dp)) }
                     SleepButton(state.sleep) { panel = PlayerPanel.Sleep }
                 }
                 Spacer(Modifier.height(12.dp))
@@ -532,7 +534,7 @@ private fun NowPlaying(
                         Icon(Icons.AutoMirrored.Rounded.QueueMusic, contentDescription = null, tint = Color.White)
                         Spacer(Modifier.size(8.dp))
                         Text(
-                            next?.let { "Next: ${it.track.title}" } ?: "Queue",
+                            next?.let { stringResource(R.string.next_track, it.track.title) } ?: stringResource(R.string.queue),
                             color = Color.White,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -542,7 +544,7 @@ private fun NowPlaying(
                     TextButton(onClick = { onEditTags(row.track.id) }) {
                         Icon(Icons.Rounded.Edit, contentDescription = null, tint = Color.White)
                         Spacer(Modifier.size(8.dp))
-                        Text("Edit tags", color = Color.White)
+                        Text(stringResource(R.string.edit_tags), color = Color.White)
                     }
                 }
             }
@@ -575,7 +577,7 @@ private fun TitleBlock(row: QueueRow, favorite: Boolean, onOpenArtist: (ArtistNa
             }
             Box {
                 Text(
-                    row.track.artist ?: "Unknown artist",
+                    row.track.artist ?: stringResource(R.string.unknown_artist),
                     style = MaterialTheme.typography.titleMedium,
                     color = Color.White.copy(alpha = 0.75f),
                     maxLines = 1,
@@ -614,7 +616,7 @@ private fun TitleBlock(row: QueueRow, favorite: Boolean, onOpenArtist: (ArtistNa
         ) {
             Icon(
                 if (favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                contentDescription = if (favorite) "Remove from favorites" else "Add to favorites",
+                contentDescription = stringResource(if (favorite) R.string.remove_from_favorites else R.string.add_to_favorites),
                 tint = if (favorite) Color(0xFFFF4D7A) else Color.White,
                 modifier = Modifier.size(30.dp),
             )
@@ -646,7 +648,7 @@ private fun PlayPauseButton(playing: Boolean, onToggle: () -> Unit) {
         ) { isPlaying ->
             Icon(
                 if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                contentDescription = if (isPlaying) "Pause" else "Play",
+                contentDescription = stringResource(if (isPlaying) R.string.pause else R.string.play),
                 tint = Color.Black,
                 modifier = Modifier.size(40.dp),
             )
@@ -664,11 +666,13 @@ private fun PlayModeButton(mode: PlayMode, onClick: () -> Unit) {
                     PlayMode.RepeatOne -> Icons.Rounded.RepeatOne
                     PlayMode.Shuffle -> Icons.Rounded.Shuffle
                 },
-                contentDescription = when (m) {
-                    PlayMode.RepeatAll -> "Repeat all"
-                    PlayMode.RepeatOne -> "Repeat one"
-                    PlayMode.Shuffle -> "Shuffle"
-                },
+                contentDescription = stringResource(
+                    when (m) {
+                        PlayMode.RepeatAll -> R.string.repeat_all
+                        PlayMode.RepeatOne -> R.string.repeat_one
+                        PlayMode.Shuffle -> R.string.shuffle
+                    },
+                ),
             )
         }
     }
@@ -684,7 +688,7 @@ private fun SleepButton(view: SleepView, onClick: () -> Unit) {
         }
     }) {
         IconButton(onClick = onClick) {
-            Icon(Icons.Rounded.Bedtime, contentDescription = "Sleep timer", tint = if (view != SleepView.Off) Color.White else Color.White.copy(alpha = 0.8f))
+            Icon(Icons.Rounded.Bedtime, contentDescription = stringResource(R.string.sleep_timer), tint = if (view != SleepView.Off) Color.White else Color.White.copy(alpha = 0.8f))
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.listen.app.blacklist
 
+import android.content.Context
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,8 +29,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.listen.app.R
 import com.listen.app.theme.tabular
 import com.listen.app.ui.EmptyState
 import com.listen.app.ui.LocalActions
@@ -66,9 +70,9 @@ private class BlacklistModel(val rules: List<RuleRow>, val folders: List<FolderR
     }
 }
 
-fun FolderPath.label(): String {
+fun FolderPath.label(context: Context): String {
     val path = relativePath.trimEnd('/')
-    val volumeName = if (volume == "external_primary") "Internal storage" else volume
+    val volumeName = if (volume == "external_primary") context.getString(R.string.internal_storage) else volume
     return if (path.isEmpty()) volumeName else path
 }
 
@@ -76,28 +80,29 @@ fun FolderPath.label(): String {
 fun BlacklistScreen(onBack: () -> Unit) {
     val graph = LocalAppGraph.current
     val actions = LocalActions.current
+    val context = LocalContext.current
     val snapshot by graph.library.snapshot.collectAsStateWithLifecycle()
     val model by produceState(BlacklistModel.Empty, snapshot) { value = withContext(Dispatchers.Default) { BlacklistModel.of(snapshot) } }
     var tab by rememberSaveable { mutableIntStateOf(0) }
 
     fun restore(rule: BlacklistRule) = actions.launch {
         library.restore(listOf(rule))
-        "Restored"
+        context.getString(R.string.restored)
     }
 
     Column(Modifier.fillMaxSize()) {
-        ScreenHeader("Blacklist", subtitle = "${songCount(snapshot.hidden.size)} hidden", onBack = onBack)
+        ScreenHeader(stringResource(R.string.blacklist), subtitle = stringResource(R.string.songs_hidden, songCount(context, snapshot.hidden.size)), onBack = onBack)
         PrimaryTabRow(selectedTabIndex = tab) {
-            Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Active rules (${model.rules.size})") })
-            Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Device folders") })
+            Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(stringResource(R.string.active_rules, model.rules.size)) })
+            Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(stringResource(R.string.device_folders)) })
         }
         val bottom = PaddingValues(bottom = LocalContentBottom.current)
         when (tab) {
             0 -> if (model.rules.isEmpty()) {
                 EmptyState(
                     Icons.Rounded.VisibilityOff,
-                    "Nothing is hidden",
-                    "Blacklist songs from Songs with a long-press, or hide whole folders from Device folders. Files are never deleted.",
+                    stringResource(R.string.nothing_hidden),
+                    stringResource(R.string.nothing_hidden_body),
                 )
             } else {
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = bottom) {
@@ -106,20 +111,20 @@ fun BlacklistScreen(onBack: () -> Unit) {
                             val rules = snapshot.rules
                             actions.launch {
                                 library.restore(rules)
-                                "Restored everything"
+                                context.getString(R.string.restored_everything)
                             }
-                        }, modifier = Modifier) { Text("Restore all") }
+                        }, modifier = Modifier) { Text(stringResource(R.string.restore_all)) }
                     }
                     items(model.rules, key = { it.rule.toString() }) { row ->
                         val (icon, title, detail) = when (val rule = row.rule) {
-                            is BlacklistRule.File -> Triple(Icons.AutoMirrored.Rounded.InsertDriveFile, rule.path.fileName, rule.path.folder.label())
-                            is BlacklistRule.Folder -> Triple(Icons.Rounded.FolderOff, rule.folder.label(), "Folder · ${songCount(row.hiddenCount)} hidden")
+                            is BlacklistRule.File -> Triple(Icons.AutoMirrored.Rounded.InsertDriveFile, rule.path.fileName, rule.path.folder.label(context))
+                            is BlacklistRule.Folder -> Triple(Icons.Rounded.FolderOff, rule.folder.label(context), stringResource(R.string.folder_hidden, songCount(context, row.hiddenCount)))
                         }
                         ListItem(
                             headlineContent = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                             supportingContent = { Text(detail, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium.tabular()) },
                             leadingContent = { Icon(icon, contentDescription = null) },
-                            trailingContent = { FilledTonalButton(onClick = { restore(row.rule) }) { Text("Restore") } },
+                            trailingContent = { FilledTonalButton(onClick = { restore(row.rule) }) { Text(stringResource(R.string.restore)) } },
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                             modifier = Modifier.animateItem(),
                         )
@@ -130,13 +135,13 @@ fun BlacklistScreen(onBack: () -> Unit) {
                 items(model.folders, key = { it.folder.raw }) { row ->
                     val hidden = row.hiddenBy
                     ListItem(
-                        headlineContent = { Text(row.folder.label(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        headlineContent = { Text(row.folder.label(context), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         supportingContent = {
                             Text(
                                 when {
-                                    hidden == null -> songCount(row.trackCount)
-                                    hidden.folder == row.folder -> "Hidden · ${songCount(row.trackCount)}"
-                                    else -> "Hidden by ${hidden.folder.label()}"
+                                    hidden == null -> songCount(context, row.trackCount)
+                                    hidden.folder == row.folder -> stringResource(R.string.hidden_songs, songCount(context, row.trackCount))
+                                    else -> stringResource(R.string.hidden_by, hidden.folder.label(context))
                                 },
                                 style = MaterialTheme.typography.bodyMedium.tabular(),
                                 maxLines = 1,
@@ -154,12 +159,12 @@ fun BlacklistScreen(onBack: () -> Unit) {
                             if (hidden == null) {
                                 OutlinedButton(onClick = {
                                     actions.launchUndoable(
-                                        message = "Hid ${row.folder.label()}",
+                                        message = context.getString(R.string.hid_item, row.folder.label(context)),
                                         undo = { library.restore(listOf(BlacklistRule.Folder(row.folder))) },
                                     ) { library.blacklist(listOf(BlacklistRule.Folder(row.folder))) }
-                                }) { Text("Hide") }
+                                }) { Text(stringResource(R.string.hide)) }
                             } else {
-                                FilledTonalButton(onClick = { restore(hidden) }) { Text("Restore") }
+                                FilledTonalButton(onClick = { restore(hidden) }) { Text(stringResource(R.string.restore)) }
                             }
                         },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),

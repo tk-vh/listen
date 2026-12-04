@@ -42,9 +42,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.listen.app.R
 import com.listen.app.artwork.ArtworkImage
 import com.listen.app.theme.tabular
 import com.listen.domain.Track
@@ -82,7 +84,7 @@ fun TrackRow(
             androidx.compose.animation.AnimatedVisibility(selected == true, enter = scaleIn(), exit = scaleOut(), modifier = Modifier.align(Alignment.BottomEnd)) {
                 Icon(
                     Icons.Rounded.CheckCircle,
-                    contentDescription = "Selected",
+                    contentDescription = stringResource(R.string.selected),
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.offset(4.dp, 4.dp).size(22.dp).background(MaterialTheme.colorScheme.surface, CircleShape),
                 )
@@ -92,7 +94,7 @@ fun TrackRow(
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (isCurrent) {
-                    Icon(Icons.Rounded.GraphicEq, contentDescription = "Playing", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Rounded.GraphicEq, contentDescription = stringResource(R.string.playing), tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
                 }
                 Text(
@@ -104,7 +106,7 @@ fun TrackRow(
                 )
             }
             Text(
-                "${track.artist ?: "Unknown artist"} · ${formatClock(track.durationMs)}",
+                "${track.artist ?: stringResource(R.string.unknown_artist)} · ${formatClock(track.durationMs)}",
                 style = MaterialTheme.typography.bodyMedium.tabular(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -151,7 +153,7 @@ fun SwipeableTrackRow(
         ) {
             Icon(Icons.AutoMirrored.Rounded.PlaylistPlay, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary)
             Spacer(Modifier.width(10.dp))
-            Text("Play next", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimary)
+            Text(stringResource(R.string.play_next), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimary)
         }
         TrackRow(
             track = track,

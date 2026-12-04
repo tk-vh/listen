@@ -34,7 +34,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -43,6 +45,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.listen.app.R
 import com.listen.app.Route
 import com.listen.app.blacklist.BlacklistScreen
 import com.listen.app.player.PlayerSheet
@@ -57,12 +60,12 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
-private class Tab(val route: Route, val label: String, val icon: ImageVector)
+private class Tab(val route: Route, val label: Int, val icon: ImageVector)
 
 private val tabs = listOf(
-    Tab(Route.Songs, "Songs", Icons.Rounded.MusicNote),
-    Tab(Route.Playlists, "Playlists", Icons.AutoMirrored.Rounded.QueueMusic),
-    Tab(Route.Settings, "Settings", Icons.Rounded.Settings),
+    Tab(Route.Songs, R.string.songs, Icons.Rounded.MusicNote),
+    Tab(Route.Playlists, R.string.playlists, Icons.AutoMirrored.Rounded.QueueMusic),
+    Tab(Route.Settings, R.string.settings, Icons.Rounded.Settings),
 )
 
 private val NavBarHeight = 80.dp
@@ -72,10 +75,11 @@ private val MiniPlayerSpace = 80.dp
 @Composable
 fun ListenRoot() {
     val graph = LocalAppGraph.current
+    val context = LocalContext.current
     val nav = rememberNavController()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    val actions = remember(graph) { Actions(graph, snackbar, scope) }
+    val actions = remember(graph) { Actions(context, graph, snackbar, scope) }
     val sheet = rememberPlayerSheetState()
     val backStack by nav.currentBackStackEntryAsState()
     val route = backStack?.destination?.route
@@ -168,7 +172,7 @@ private fun ListenNavigationBar(nav: NavHostController, current: String?, modifi
                     }
                 },
                 icon = { Icon(tab.icon, contentDescription = null) },
-                label = { Text(tab.label) },
+                label = { Text(stringResource(tab.label)) },
             )
         }
     }

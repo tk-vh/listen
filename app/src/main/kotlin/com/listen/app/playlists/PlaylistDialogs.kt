@@ -32,10 +32,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.listen.app.R
 import com.listen.app.artwork.ArtworkImage
 import com.listen.app.theme.tabular
 import com.listen.app.ui.LocalActions
@@ -60,14 +63,14 @@ fun PlaylistNameDialog(title: String, confirmLabel: String, initial: String = ""
                 value = text,
                 onValueChange = { text = it },
                 singleLine = true,
-                label = { Text("Name") },
+                label = { Text(stringResource(R.string.playlist_name)) },
                 isError = text.text.isNotEmpty() && parsed == null,
                 supportingText = { Text("${text.text.trim().length}/${PlaylistName.MAX_LENGTH}", style = MaterialTheme.typography.labelSmall.tabular()) },
                 modifier = Modifier.focusRequester(focus),
             )
         },
         confirmButton = { TextButton(onClick = { parsed?.let(onConfirm) }, enabled = parsed != null) { Text(confirmLabel) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
 
@@ -76,17 +79,18 @@ fun PlaylistNameDialog(title: String, confirmLabel: String, initial: String = ""
 fun AddToPlaylistSheet(tracks: List<TrackId>, onDismiss: () -> Unit, onAdded: () -> Unit) {
     val graph = LocalAppGraph.current
     val actions = LocalActions.current
+    val context = LocalContext.current
     val summaries by graph.playlists.summaries.collectAsStateWithLifecycle(emptyList())
     val custom = summaries.filter { it.ref is PlaylistRef.Custom }
     var naming by rememberSaveable { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.padding(horizontal = 24.dp)) {
-            Text("Add ${songCount(tracks.size)} to…", style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(R.string.add_songs_to, songCount(context, tracks.size)), style = MaterialTheme.typography.titleLarge)
         }
         LazyColumn(Modifier.fillMaxWidth().navigationBarsPadding().padding(top = 8.dp)) {
             item(key = "new") {
                 ListItem(
-                    headlineContent = { Text("New playlist") },
+                    headlineContent = { Text(stringResource(R.string.new_playlist)) },
                     leadingContent = { Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(48.dp).padding(12.dp)) },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     modifier = Modifier.clickable { naming = true },
@@ -96,13 +100,13 @@ fun AddToPlaylistSheet(tracks: List<TrackId>, onDismiss: () -> Unit, onAdded: ()
                 val ref = summary.ref as PlaylistRef.Custom
                 ListItem(
                     headlineContent = { Text(summary.name) },
-                    supportingContent = { Text(songCount(summary.trackCount), style = MaterialTheme.typography.bodyMedium.tabular()) },
+                    supportingContent = { Text(songCount(context, summary.trackCount), style = MaterialTheme.typography.bodyMedium.tabular()) },
                     leadingContent = { ArtworkImage(summary.cover, Modifier.size(48.dp), shape = RoundedCornerShape(10.dp)) },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     modifier = Modifier.clickable {
                         actions.launch {
                             playlists.add(ref.id, tracks)
-                            "Added to ${summary.name}"
+                            context.getString(R.string.added_to, summary.name)
                         }
                         onAdded()
                     },
@@ -112,13 +116,13 @@ fun AddToPlaylistSheet(tracks: List<TrackId>, onDismiss: () -> Unit, onAdded: ()
     }
     if (naming) {
         PlaylistNameDialog(
-            title = "New playlist",
-            confirmLabel = "Create",
+            title = stringResource(R.string.new_playlist),
+            confirmLabel = stringResource(R.string.create),
             onConfirm = { name ->
                 naming = false
                 actions.launch {
                     playlists.create(name, tracks)
-                    "Created ${name.raw}"
+                    context.getString(R.string.created_item, name.raw)
                 }
                 onAdded()
             },

@@ -7,9 +7,12 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.res.stringResource
+import com.listen.app.R
 import com.listen.domain.ResolvedTheme
 import com.listen.domain.SchemeId
 
@@ -48,14 +51,17 @@ object ThemeCatalog {
         ),
     )
 
-    fun label(id: SchemeId): String = when (id) {
-        SchemeId.Classic -> "Classic"
-        SchemeId.Dynamic -> "Wallpaper"
-        SchemeId.Midnight -> "Midnight"
-        SchemeId.Paper -> "Paper"
-        SchemeId.WarmSunset -> "Sunset"
-        SchemeId.Forest -> "Forest"
-    }
+    @Composable
+    fun label(id: SchemeId): String = stringResource(
+        when (id) {
+            SchemeId.Classic -> R.string.theme_classic
+            SchemeId.Dynamic -> R.string.theme_wallpaper
+            SchemeId.Midnight -> R.string.theme_midnight
+            SchemeId.Paper -> R.string.theme_paper
+            SchemeId.WarmSunset -> R.string.theme_sunset
+            SchemeId.Forest -> R.string.theme_forest
+        },
+    )
 
     fun colorScheme(theme: ResolvedTheme, context: Context): ColorScheme {
         val base = when {

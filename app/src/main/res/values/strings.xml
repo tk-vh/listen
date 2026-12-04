@@ -1,4 +1,239 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Listen</string>
+    <string name="version_footer" translatable="false">%1$s %2$s (%3$d)</string>
+
+    <!-- Shared -->
+    <string name="back">Back</string>
+    <string name="cancel">Cancel</string>
+    <string name="undo">Undo</string>
+    <string name="selected">Selected</string>
+    <string name="unknown_artist">Unknown artist</string>
+    <string name="label_value">%1$s: %2$s</string>
+    <plurals name="song_count">
+        <item quantity="one">%d song</item>
+        <item quantity="other">%d songs</item>
+    </plurals>
+    <plurals name="playlist_count">
+        <item quantity="one">%d playlist</item>
+        <item quantity="other">%d playlists</item>
+    </plurals>
+    <plurals name="rule_count">
+        <item quantity="one">%d rule</item>
+        <item quantity="other">%d rules</item>
+    </plurals>
+    <string name="duration_hours_minutes">%1$d h %2$d min</string>
+    <string name="duration_minutes">%1$d min</string>
+    <string name="songs_hidden">%1$s hidden</string>
+    <string name="error_generic">Something went wrong: %1$s</string>
+    <string name="playing_next">Playing next: %1$s</string>
+    <string name="hid_item">Hid %1$s</string>
+    <string name="deleted_item">Deleted %1$s</string>
+    <string name="removed_item">Removed %1$s</string>
+
+    <!-- Navigation -->
+    <string name="songs">Songs</string>
+    <string name="playlists">Playlists</string>
+    <string name="settings">Settings</string>
+
+    <!-- Library access -->
+    <string name="access_title">Let Listen find your music</string>
+    <string name="access_body">Listen plays the audio files on this device. It needs permission to read them; nothing leaves your phone.</string>
+    <string name="allow_access">Allow access</string>
+
+    <!-- Rescan -->
+    <string name="rescan">Rescan</string>
+    <string name="rescan_library">Rescan library</string>
+    <string name="rescan_library_body">Find new, changed and removed audio files</string>
+    <string name="rescan_up_to_date">Library is up to date</string>
+    <string name="rescan_result">Rescanned: %1$s</string>
+    <string name="rescan_new">%1$d new</string>
+    <string name="rescan_updated">%1$d updated</string>
+    <string name="rescan_removed">%1$d removed</string>
+
+    <!-- Track rows -->
+    <string name="playing">Playing</string>
+    <string name="play_next">Play next</string>
+
+    <!-- Songs -->
+    <string name="search_songs">Search songs, artists, genres</string>
+    <string name="clear_search">Clear search</string>
+    <string name="ascending">Ascending</string>
+    <string name="descending">Descending</string>
+    <string name="shuffle">Shuffle</string>
+    <string name="sort_title">Title</string>
+    <string name="sort_artist">Artist</string>
+    <string name="sort_date_added">Date added</string>
+    <string name="sort_duration">Duration</string>
+    <string name="sort_year">Year</string>
+    <string name="sort_genre">Genre</string>
+    <string name="sort_file_name">File name</string>
+    <string name="no_music_title">No music found</string>
+    <string name="no_music_body">Listen plays the audio files stored on this device. Add some music, or check the blacklist in Settings.</string>
+    <string name="no_matches">No matches</string>
+    <string name="no_matches_body">Nothing matches \"%1$s\".</string>
+    <string name="clear_selection">Clear selection</string>
+    <string name="selected_count">%1$d selected</string>
+    <string name="select_all">Select all</string>
+    <string name="add_to">Add to…</string>
+    <string name="favorite">Favorite</string>
+    <string name="unfavorite">Unfavorite</string>
+    <string name="edit_tags">Edit tags</string>
+    <string name="blacklist">Blacklist</string>
+    <string name="blacklist_action">Blacklist</string>
+    <string name="will_play_next">%1$s will play next</string>
+    <string name="added_to_favorites">Added %1$s to Favorites</string>
+    <string name="removed_from_favorites">Removed %1$s from Favorites</string>
+
+    <!-- Playlists -->
+    <string name="all_songs">All Songs</string>
+    <string name="favorites">Favorites</string>
+    <string name="new_playlist">New playlist</string>
+    <string name="by_artist">By artist</string>
+    <string name="your_playlists">Your playlists</string>
+    <string name="playlists_empty_hint">Create one above, or long-press songs in Songs to add several at once.</string>
+    <string name="create">Create</string>
+    <string name="create_playlist">Create playlist</string>
+    <string name="rename">Rename</string>
+    <string name="rename_playlist">Rename playlist</string>
+    <string name="delete_playlist">Delete playlist</string>
+    <string name="delete_playlist_title">Delete \u201c%1$s\u201d?</string>
+    <string name="delete_playlist_body">This removes the playlist only. Your audio files stay on the device and are never deleted.</string>
+    <string name="playlist_options">Playlist options</string>
+    <string name="create_by_artist">Create by artist</string>
+    <string name="create_by_artist_body">One tap makes a playlist of every song by that artist.</string>
+    <string name="find_artist">Find an artist</string>
+    <string name="created_artist_playlist">Created %1$s with %2$s</string>
+    <string name="playlist_name">Name</string>
+    <string name="add_songs_to">Add %1$s to…</string>
+    <string name="added_to">Added to %1$s</string>
+    <string name="created_item">Created %1$s</string>
+    <string name="done">Done</string>
+    <string name="reorder">Reorder</string>
+    <string name="move_up">Move up</string>
+    <string name="move_down">Move down</string>
+    <string name="remove_from_playlist">Remove from playlist</string>
+    <string name="nothing_here_yet">Nothing here yet</string>
+    <string name="favorites_empty_hint">Tap the heart in Now Playing to collect songs here.</string>
+    <string name="playlist_empty_hint">Long-press songs in Songs to add them.</string>
+    <string name="play">Play</string>
+    <string name="save_as_playlist">Save as playlist</string>
+    <string name="saved_as_playlist">Saved %1$s as a playlist</string>
+    <string name="no_songs">No songs</string>
+    <string name="no_artist_songs_body">No visible songs credit %1$s.</string>
+
+    <!-- Player -->
+    <string name="pause">Pause</string>
+    <string name="next">Next</string>
+    <string name="previous">Previous</string>
+    <string name="collapse">Collapse</string>
+    <string name="now_playing_label">NOW PLAYING</string>
+    <string name="queue_position">%1$d of %2$d</string>
+    <string name="hide_cover">Hide cover</string>
+    <string name="show_cover">Show cover</string>
+    <string name="next_track">Next: %1$s</string>
+    <string name="queue">Queue</string>
+    <string name="add_to_favorites">Add to favorites</string>
+    <string name="remove_from_favorites">Remove from favorites</string>
+    <string name="repeat_all">Repeat all</string>
+    <string name="repeat_one">Repeat one</string>
+    <string name="queue_up_next">%1$s up next · %2$s</string>
+    <string name="now_playing">Now playing</string>
+    <string name="remove_from_queue">Remove from queue</string>
+
+    <!-- Sleep timer -->
+    <string name="sleep_timer">Sleep timer</string>
+    <string name="end_of_track">End of track</string>
+    <string name="sleep_end_short">End</string>
+    <string name="sleep_custom">Custom: %1$d min</string>
+    <string name="sleep_start">Start %1$d min timer</string>
+    <string name="sleep_fading">Fading out…</string>
+    <string name="sleep_pauses_at_end">Playback pauses when the timer ends</string>
+    <string name="sleep_pauses_after_track">Playback pauses after the current track</string>
+    <string name="sleep_extend">+5 min</string>
+    <string name="sleep_cancel">Cancel timer</string>
+    <string name="sleep_compact_minutes">%1$dm</string>
+    <string name="sleep_compact_seconds">%1$ds</string>
+
+    <!-- Blacklist -->
+    <string name="internal_storage">Internal storage</string>
+    <string name="restored">Restored</string>
+    <string name="restored_everything">Restored everything</string>
+    <string name="active_rules">Active rules (%1$d)</string>
+    <string name="device_folders">Device folders</string>
+    <string name="nothing_hidden">Nothing is hidden</string>
+    <string name="nothing_hidden_body">Blacklist songs from Songs with a long-press, or hide whole folders from Device folders. Files are never deleted.</string>
+    <string name="restore_all">Restore all</string>
+    <string name="restore">Restore</string>
+    <string name="hide">Hide</string>
+    <string name="folder_hidden">Folder · %1$s hidden</string>
+    <string name="hidden_songs">Hidden · %1$s</string>
+    <string name="hidden_by">Hidden by %1$s</string>
+
+    <!-- Tag editor -->
+    <string name="field_title">Title</string>
+    <string name="field_artist">Artist</string>
+    <string name="field_album">Album</string>
+    <string name="field_genre">Genre</string>
+    <string name="field_year">Year</string>
+    <string name="field_track_number">Track number</string>
+    <string name="field_disc_number">Disc number</string>
+    <string name="field_composer">Composer</string>
+    <string name="field_comment">Comment</string>
+    <string name="field_lyrics">Lyrics</string>
+    <string name="tag_unsupported_format">%1$s files can\'t be tagged</string>
+    <string name="tag_file_missing">The file no longer exists</string>
+    <string name="tag_read_only">The file is read-only</string>
+    <string name="tag_out_of_space">Not enough free storage to write safely</string>
+    <string name="tag_changed_elsewhere">Another app changed this file; reopen the editor</string>
+    <string name="tag_io_error">Couldn\'t write the file: %1$s</string>
+    <string name="tag_invalid_year">Year must be a number from 1 to 9999</string>
+    <string name="tag_invalid_number">Use a number like 3 or 3/12</string>
+    <string name="no_songs_selected">No songs were selected.</string>
+    <string name="couldnt_read_tags">Couldn\'t read tags</string>
+    <string name="tag_consent_denied">Listen needs your permission to change these files</string>
+    <string name="tags_saved">Tags saved</string>
+    <string name="saved_files">Saved %1$d files</string>
+    <string name="couldnt_read_image">Couldn\'t read that image</string>
+    <string name="edit_songs">Edit %1$d songs</string>
+    <string name="changes_apply_to_all">Changes apply to every selected file</string>
+    <string name="save">Save</string>
+    <string name="files_cant_be_edited">These files can\'t be edited</string>
+    <string name="some_files_cant_be_edited">%1$d of %2$d files can\'t be edited</string>
+    <string name="saved_partial">Saved %1$d, %2$d failed</string>
+    <string name="mixed_values">Mixed values</string>
+    <string name="will_be_cleared">Will be cleared</string>
+    <string name="will_be_cleared_all">Will be cleared in all %1$d files</string>
+    <string name="mixed_hint">Different in each file; leave empty to keep them</string>
+    <string name="revert_field">Revert %1$s</string>
+    <string name="new_cover">New cover</string>
+    <string name="no_cover">No cover</string>
+    <string name="cover_art">Cover art</string>
+    <string name="cover_new">New image will be embedded</string>
+    <string name="cover_removed">Cover will be removed</string>
+    <string name="cover_mixed">Covers differ between files</string>
+    <string name="cover_none">No embedded cover</string>
+    <string name="cover_embedded">Embedded in the file</string>
+    <string name="choose">Choose</string>
+    <string name="remove">Remove</string>
+    <string name="song_fallback">Song %1$d</string>
+    <string name="and_more">and %1$d more</string>
+
+    <!-- Settings -->
+    <string name="theme_studio">Theme studio</string>
+    <string name="theme_classic">Classic</string>
+    <string name="theme_wallpaper">Wallpaper</string>
+    <string name="theme_midnight">Midnight</string>
+    <string name="theme_paper">Paper</string>
+    <string name="theme_sunset">Sunset</string>
+    <string name="theme_forest">Forest</string>
+    <string name="brightness_auto">Auto</string>
+    <string name="brightness_light">Light</string>
+    <string name="brightness_dark">Dark</string>
+    <string name="brightness_amoled">AMOLED</string>
+    <string name="library">Library</string>
+    <string name="artists">Artists</string>
+    <string name="folders">Folders</string>
+    <string name="playtime">Playtime</string>
+    <string name="settings_note">Listen never deletes audio files. Playlists and the blacklist only change what you see.</string>
 </resources>

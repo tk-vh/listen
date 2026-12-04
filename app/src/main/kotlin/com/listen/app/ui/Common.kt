@@ -1,5 +1,6 @@
 package com.listen.app.ui
 
+import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,9 +26,11 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.listen.app.R
 import com.listen.app.theme.tabular
 
 /**
@@ -56,7 +59,7 @@ fun ScreenHeader(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onBack != null) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back") }
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.back)) }
         }
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.headlineMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -85,10 +88,14 @@ fun EmptyState(icon: ImageVector, title: String, body: String, modifier: Modifie
     }
 }
 
-fun songCount(n: Int) = if (n == 1) "1 song" else "$n songs"
+fun songCount(context: Context, n: Int): String = context.resources.getQuantityString(R.plurals.song_count, n, n)
 
 /** "2 h 14 min" or "38 min", for list totals. */
-fun formatTotal(durationMs: Long): String {
+fun formatTotal(context: Context, durationMs: Long): String {
     val minutes = durationMs / 60_000
-    return if (minutes >= 60) "${minutes / 60} h ${minutes % 60} min" else "$minutes min"
+    return if (minutes >= 60) {
+        context.getString(R.string.duration_hours_minutes, minutes / 60, minutes % 60)
+    } else {
+        context.getString(R.string.duration_minutes, minutes)
+    }
 }

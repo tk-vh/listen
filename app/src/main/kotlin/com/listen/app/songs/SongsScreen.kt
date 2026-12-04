@@ -70,11 +70,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.listen.app.R
 import com.listen.app.playlists.AddToPlaylistSheet
 import com.listen.app.theme.tabular
 import com.listen.app.ui.EmptyState
@@ -105,21 +108,25 @@ private fun songList(snapshot: LibrarySnapshot, query: String, sort: TrackSort):
     return SongList(rows, if (query.isBlank()) SectionIndex.of(rows, sort.key) else SectionIndex.None)
 }
 
-fun sortLabel(key: SortKey) = when (key) {
-    SortKey.Title -> "Title"
-    SortKey.Artist -> "Artist"
-    SortKey.DateAdded -> "Date added"
-    SortKey.Duration -> "Duration"
-    SortKey.Year -> "Year"
-    SortKey.Genre -> "Genre"
-    SortKey.FileName -> "File name"
-}
+@Composable
+fun sortLabel(key: SortKey) = stringResource(
+    when (key) {
+        SortKey.Title -> R.string.sort_title
+        SortKey.Artist -> R.string.sort_artist
+        SortKey.DateAdded -> R.string.sort_date_added
+        SortKey.Duration -> R.string.sort_duration
+        SortKey.Year -> R.string.sort_year
+        SortKey.Genre -> R.string.sort_genre
+        SortKey.FileName -> R.string.sort_file_name
+    },
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SongsScreen(onEditTags: (List<TrackId>) -> Unit) {
     val graph = LocalAppGraph.current
     val actions = LocalActions.current
+    val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val snapshot by graph.library.snapshot.collectAsStateWithLifecycle()
@@ -147,7 +154,7 @@ fun SongsScreen(onEditTags: (List<TrackId>) -> Unit) {
     fun rescan() {
         scope.launch {
             refreshing = true
-            actions.attempt { library.rescan() }?.let { actions.notify(rescanMessage(it)) }
+            actions.attempt { library.rescan() }?.let { actions.notify(rescanMessage(context, it)) }
             refreshing = false
         }
     }
@@ -184,7 +191,7 @@ fun SongsScreen(onEditTags: (List<TrackId>) -> Unit) {
                     onSelectAll = { selection = Selection.of(rows.map { it.id }) },
                     onPlayNext = {
                         graph.player.playNext(selectedInOrder(state))
-                        actions.notify("${songCount(state.ids.size)} will play next")
+                        actions.notify(context.getString(R.string.will_play_next, songCount(context, state.ids.size)))
                         selection = Selection.Off
                     },
                     onAddToPlaylist = { adding = selectedInOrder(state) },
@@ -193,7 +200,7 @@ fun SongsScreen(onEditTags: (List<TrackId>) -> Unit) {
                         val ids = state.ids
                         actions.launch {
                             playlists.setFavorite(ids, favorite)
-                            if (favorite) "Added ${songCount(ids.size)} to Favorites" else "Removed ${songCount(ids.size)} from Favorites"
+                            context.getString(if (favorite) R.string.added_to_favorites else R.string.removed_from_favorites, songCount(context, ids.size))
                         }
                         selection = Selection.Off
                     },
@@ -205,7 +212,7 @@ fun SongsScreen(onEditTags: (List<TrackId>) -> Unit) {
                         val ids = state.ids
                         val rules = snapshot.rulesFor(ids)
                         actions.launchUndoable(
-                            message = "Hid ${songCount(rules.size)}",
+                            message = context.getString(R.string.hid_item, songCount(context, rules.size)),
                             undo = { library.restore(rules) },
                         ) { library.blacklistTracks(ids) }
                         selection = Selection.Off
@@ -218,10 +225,10 @@ fun SongsScreen(onEditTags: (List<TrackId>) -> Unit) {
             when {
                 snapshot.visible.isEmpty() -> EmptyState(
                     icon = Icons.Rounded.LibraryMusic,
-                    title = "No music found",
-                    body = "Listen plays the audio files stored on this device. Add some music, or check the blacklist in Settings.",
-                ) { FilledTonalButton(onClick = ::rescan) { Text("Rescan") } }
-                rows.isEmpty() -> EmptyState(Icons.Rounded.SearchOff, "No matches", "Nothing matches \"$query\".")
+                    title = stringResource(R.string.no_music_title),
+                    body = stringResource(R.string.no_music_body),
+                ) { FilledTonalButton(onClick = ::rescan) { Text(stringResource(R.string.rescan)) } }
+                rows.isEmpty() -> EmptyState(Icons.Rounded.SearchOff, stringResource(R.string.no_matches), stringResource(R.string.no_matches_body, query))
                 else -> Box(Modifier.fillMaxSize()) {
                     LazyColumn(state = listState, contentPadding = PaddingValues(bottom = LocalContentBottom.current), modifier = Modifier.fillMaxSize()) {
                         itemsIndexed(rows, key = { _, track -> track.id.raw }, contentType = { _, _ -> "track" }) { index, track ->
@@ -232,7 +239,7 @@ fun SongsScreen(onEditTags: (List<TrackId>) -> Unit) {
                                 selected = if (current is Selection.On) track.id in current else null,
                                 onPlayNext = {
                                     graph.player.playNext(listOf(track.id))
-                                    actions.notify("Playing next: ${track.title}")
+                                    actions.notify(context.getString(R.string.playing_next, track.title))
                                 },
                                 onClick = {
                                     if (current is Selection.On) {
@@ -281,18 +288,19 @@ private fun SongsHeader(
     onShuffle: () -> Unit,
 ) {
     val focus = LocalFocusManager.current
+    val context = LocalContext.current
     var sortMenu by remember { mutableStateOf(false) }
     Column {
-        ScreenHeader("Songs", subtitle = "${songCount(count)} · ${formatTotal(totalMs)}") {
-            IconButton(onClick = onRescan) { Icon(Icons.Rounded.Refresh, contentDescription = "Rescan library") }
+        ScreenHeader(stringResource(R.string.songs), subtitle = "${songCount(context, count)} · ${formatTotal(context, totalMs)}") {
+            IconButton(onClick = onRescan) { Icon(Icons.Rounded.Refresh, contentDescription = stringResource(R.string.rescan_library)) }
         }
         TextField(
             value = query,
             onValueChange = onQuery,
-            placeholder = { Text("Search songs, artists, genres") },
+            placeholder = { Text(stringResource(R.string.search_songs)) },
             leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
             trailingIcon = {
-                if (query.isNotEmpty()) IconButton(onClick = { onQuery("") }) { Icon(Icons.Rounded.Close, contentDescription = "Clear search") }
+                if (query.isNotEmpty()) IconButton(onClick = { onQuery("") }) { Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.clear_search)) }
             },
             singleLine = true,
             shape = RoundedCornerShape(28.dp),
@@ -329,14 +337,14 @@ private fun SongsHeader(
             IconButton(onClick = onToggleDirection) {
                 Icon(
                     if (descending) Icons.Rounded.ArrowDownward else Icons.Rounded.ArrowUpward,
-                    contentDescription = if (descending) "Descending" else "Ascending",
+                    contentDescription = stringResource(if (descending) R.string.descending else R.string.ascending),
                 )
             }
             Spacer(Modifier.weight(1f))
             TextButton(onClick = onShuffle) {
                 Icon(Icons.Rounded.Shuffle, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Shuffle")
+                Text(stringResource(R.string.shuffle))
             }
         }
     }
@@ -357,22 +365,22 @@ private fun BatchActionBar(
 ) {
     Column(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 8.dp, bottom = 8.dp)) {
         Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onClear) { Icon(Icons.Rounded.Close, contentDescription = "Clear selection") }
+            IconButton(onClick = onClear) { Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.clear_selection)) }
             AnimatedContent(count, label = "selectedCount") { n ->
-                Text("$n selected", style = MaterialTheme.typography.titleLarge.tabular())
+                Text(stringResource(R.string.selected_count, n), style = MaterialTheme.typography.titleLarge.tabular())
             }
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = onSelectAll, enabled = !allSelected) { Text("Select all") }
+            TextButton(onClick = onSelectAll, enabled = !allSelected) { Text(stringResource(R.string.select_all)) }
         }
         Row(
             Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            BatchAction(Icons.AutoMirrored.Rounded.PlaylistPlay, "Play next", onPlayNext)
-            BatchAction(Icons.AutoMirrored.Rounded.PlaylistAdd, "Add to…", onAddToPlaylist)
-            BatchAction(if (allFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, if (allFavorite) "Unfavorite" else "Favorite", onFavorite)
-            BatchAction(Icons.Rounded.Edit, "Edit tags", onEditTags)
-            BatchAction(Icons.Rounded.Block, "Blacklist", onBlacklist)
+            BatchAction(Icons.AutoMirrored.Rounded.PlaylistPlay, stringResource(R.string.play_next), onPlayNext)
+            BatchAction(Icons.AutoMirrored.Rounded.PlaylistAdd, stringResource(R.string.add_to), onAddToPlaylist)
+            BatchAction(if (allFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, stringResource(if (allFavorite) R.string.unfavorite else R.string.favorite), onFavorite)
+            BatchAction(Icons.Rounded.Edit, stringResource(R.string.edit_tags), onEditTags)
+            BatchAction(Icons.Rounded.Block, stringResource(R.string.blacklist_action), onBlacklist)
         }
     }
 }

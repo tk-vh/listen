@@ -63,9 +63,11 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.listen.app.R
 import com.listen.app.artwork.ArtSize
 import com.listen.app.artwork.ArtworkImage
 import com.listen.app.ui.EmptyState
@@ -103,35 +105,48 @@ private sealed interface SavePhase {
     data class Partial(val saved: Int, val failed: Map<TrackId, TagFailure>) : SavePhase
 }
 
-fun TextField.label(): String = when (this) {
-    TextField.Title -> "Title"
-    TextField.Artist -> "Artist"
-    TextField.Album -> "Album"
-    TextField.Genre -> "Genre"
-    TextField.Year -> "Year"
-    TextField.TrackNumber -> "Track number"
-    TextField.DiscNumber -> "Disc number"
-    TextField.Composer -> "Composer"
-    TextField.Comment -> "Comment"
-    TextField.Lyrics -> "Lyrics"
+@Composable
+fun TextField.label(): String = stringResource(
+    when (this) {
+        TextField.Title -> R.string.field_title
+        TextField.Artist -> R.string.field_artist
+        TextField.Album -> R.string.field_album
+        TextField.Genre -> R.string.field_genre
+        TextField.Year -> R.string.field_year
+        TextField.TrackNumber -> R.string.field_track_number
+        TextField.DiscNumber -> R.string.field_disc_number
+        TextField.Composer -> R.string.field_composer
+        TextField.Comment -> R.string.field_comment
+        TextField.Lyrics -> R.string.field_lyrics
+    },
+)
+
+/** :domain words validation failures in English; the field identifies which rule failed. */
+@Composable
+private fun TagFailure.InvalidValue.reasonText(): String = when (field) {
+    TextField.Year -> stringResource(R.string.tag_invalid_year)
+    TextField.TrackNumber, TextField.DiscNumber -> stringResource(R.string.tag_invalid_number)
+    else -> reason
 }
 
+@Composable
 fun TagFailure.describe(): String = when (this) {
-    is TagFailure.UnsupportedFormat -> "${format.name} files can't be tagged"
-    is TagFailure.InvalidValue -> "${field.label()}: $reason"
-    TagFailure.FileMissing -> "The file no longer exists"
-    TagFailure.ReadOnly -> "The file is read-only"
-    TagFailure.OutOfSpace -> "Not enough free storage to write safely"
-    TagFailure.ChangedElsewhere -> "Another app changed this file; reopen the editor"
-    is TagFailure.Io -> "Couldn't write the file: $message"
+    is TagFailure.UnsupportedFormat -> stringResource(R.string.tag_unsupported_format, format.name)
+    is TagFailure.InvalidValue -> stringResource(R.string.label_value, field.label(), reasonText())
+    TagFailure.FileMissing -> stringResource(R.string.tag_file_missing)
+    TagFailure.ReadOnly -> stringResource(R.string.tag_read_only)
+    TagFailure.OutOfSpace -> stringResource(R.string.tag_out_of_space)
+    TagFailure.ChangedElsewhere -> stringResource(R.string.tag_changed_elsewhere)
+    is TagFailure.Io -> stringResource(R.string.tag_io_error, message)
 }
 
 @Composable
 fun TagEditorScreen(ids: List<TrackId>, onBack: () -> Unit) {
     val graph = LocalAppGraph.current
+    val context = LocalContext.current
     val load by produceState<Load>(Load.Loading, ids) {
         value = try {
-            if (ids.isEmpty()) Load.Failed("No songs were selected.") else Load.Ready(graph.tagEditor.load(ids))
+            if (ids.isEmpty()) Load.Failed(context.getString(R.string.no_songs_selected)) else Load.Ready(graph.tagEditor.load(ids))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -140,12 +155,12 @@ fun TagEditorScreen(ids: List<TrackId>, onBack: () -> Unit) {
     }
     when (val state = load) {
         Load.Loading -> Column(Modifier.fillMaxSize()) {
-            ScreenHeader("Edit tags", onBack = onBack)
+            ScreenHeader(stringResource(R.string.edit_tags), onBack = onBack)
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         }
         is Load.Failed -> Column(Modifier.fillMaxSize()) {
-            ScreenHeader("Edit tags", onBack = onBack)
-            EmptyState(Icons.Rounded.ErrorOutline, "Couldn't read tags", state.reason)
+            ScreenHeader(stringResource(R.string.edit_tags), onBack = onBack)
+            EmptyState(Icons.Rounded.ErrorOutline, stringResource(R.string.couldnt_read_tags), state.reason)
         }
         is Load.Ready -> Editor(state.sheet, onBack)
     }
@@ -189,7 +204,7 @@ private fun Editor(sheet: TagSheet, onBack: () -> Unit) {
             consentGrants++
         } else {
             phase = SavePhase.Idle
-            actions.notify("Listen needs your permission to change these files")
+            actions.notify(context.getString(R.string.tag_consent_denied))
         }
     }
 
@@ -201,7 +216,7 @@ private fun Editor(sheet: TagSheet, onBack: () -> Unit) {
                 null -> phase = SavePhase.Idle
                 is SaveOutcome.NeedsConsent -> consent.launch(IntentSenderRequest.Builder(outcome.request.sender).build())
                 is SaveOutcome.Done -> if (outcome.failed.isEmpty()) {
-                    actions.notify(if (outcome.saved.size == 1) "Tags saved" else "Saved ${outcome.saved.size} files")
+                    actions.notify(if (outcome.saved.size == 1) context.getString(R.string.tags_saved) else context.getString(R.string.saved_files, outcome.saved.size))
                     onBack()
                 } else {
                     phase = SavePhase.Partial(outcome.saved.size, outcome.failed)
@@ -219,7 +234,7 @@ private fun Editor(sheet: TagSheet, onBack: () -> Unit) {
         scope.launch {
             val decoded = withContext(Dispatchers.IO) { decodeArtwork(context, uri) }
             if (decoded == null) {
-                actions.notify("Couldn't read that image")
+                actions.notify(context.getString(R.string.couldnt_read_image))
             } else {
                 artwork = Edit.Set(decoded.first)
                 artPreview = decoded.second
@@ -230,15 +245,15 @@ private fun Editor(sheet: TagSheet, onBack: () -> Unit) {
     val saving = phase == SavePhase.Saving
     Column(Modifier.fillMaxSize().imePadding()) {
         ScreenHeader(
-            title = if (ids.size == 1) "Edit tags" else "Edit ${ids.size} songs",
-            subtitle = if (ids.size == 1) snapshot[ids.single()]?.title else "Changes apply to every selected file",
+            title = if (ids.size == 1) stringResource(R.string.edit_tags) else stringResource(R.string.edit_songs, ids.size),
+            subtitle = if (ids.size == 1) snapshot[ids.single()]?.title else stringResource(R.string.changes_apply_to_all),
             onBack = onBack,
         ) {
             Button(
                 onClick = { save(patch) },
                 enabled = !saving && !patch.isEmpty && problems.isEmpty() && writable > 0,
             ) {
-                if (saving) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("Save")
+                if (saving) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text(stringResource(R.string.save))
             }
         }
         Column(
@@ -251,7 +266,7 @@ private fun Editor(sheet: TagSheet, onBack: () -> Unit) {
         ) {
             if (sheet.readOnly.isNotEmpty()) {
                 FailureCard(
-                    title = if (writable == 0) "These files can't be edited" else "${sheet.readOnly.size} of ${ids.size} files can't be edited",
+                    title = if (writable == 0) stringResource(R.string.files_cant_be_edited) else stringResource(R.string.some_files_cant_be_edited, sheet.readOnly.size, ids.size),
                     failures = sheet.readOnly,
                     snapshot = snapshot,
                     icon = { Icon(Icons.Rounded.Lock, contentDescription = null) },
@@ -259,7 +274,7 @@ private fun Editor(sheet: TagSheet, onBack: () -> Unit) {
             }
             (phase as? SavePhase.Partial)?.let { partial ->
                 FailureCard(
-                    title = "Saved ${partial.saved}, ${partial.failed.size} failed",
+                    title = stringResource(R.string.saved_partial, partial.saved, partial.failed.size),
                     failures = partial.failed,
                     snapshot = snapshot,
                     icon = { Icon(Icons.Rounded.ErrorOutline, contentDescription = null) },
@@ -289,11 +304,11 @@ private fun Editor(sheet: TagSheet, onBack: () -> Unit) {
                     value = drafts[field] ?: (before as? FieldValue.Same)?.value.orEmpty(),
                     onValueChange = { drafts[field] = it },
                     label = { Text(field.label()) },
-                    placeholder = if (before == FieldValue.Mixed) ({ Text("Mixed values") }) else null,
+                    placeholder = if (before == FieldValue.Mixed) ({ Text(stringResource(R.string.mixed_values)) }) else null,
                     supportingText = when {
-                        problem != null -> ({ Text(problem.reason) })
-                        intent == Edit.Clear -> ({ Text(if (ids.size == 1) "Will be cleared" else "Will be cleared in all ${ids.size} files") })
-                        before == FieldValue.Mixed && !touched -> ({ Text("Different in each file; leave empty to keep them") })
+                        problem != null -> ({ Text(problem.reasonText()) })
+                        intent == Edit.Clear -> ({ Text(if (ids.size == 1) stringResource(R.string.will_be_cleared) else stringResource(R.string.will_be_cleared_all, ids.size)) })
+                        before == FieldValue.Mixed && !touched -> ({ Text(stringResource(R.string.mixed_hint)) })
                         else -> null
                     },
                     isError = problem != null,
@@ -301,7 +316,7 @@ private fun Editor(sheet: TagSheet, onBack: () -> Unit) {
                     minLines = if (field.multiline) 3 else 1,
                     keyboardOptions = KeyboardOptions(keyboardType = if (field == TextField.Year) KeyboardType.Number else KeyboardType.Text),
                     trailingIcon = if (touched) {
-                        { IconButton(onClick = { drafts.remove(field) }) { Icon(Icons.AutoMirrored.Rounded.Undo, contentDescription = "Revert ${field.label()}") } }
+                        { IconButton(onClick = { drafts.remove(field) }) { Icon(Icons.AutoMirrored.Rounded.Undo, contentDescription = stringResource(R.string.revert_field, field.label())) } }
                     } else {
                         null
                     },
@@ -328,25 +343,27 @@ private fun CoverEditor(
         Box(Modifier.size(112.dp), contentAlignment = Alignment.Center) {
             when {
                 artwork is Edit.Set && preview != null ->
-                    Image(preview, contentDescription = "New cover", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant, shape))
+                    Image(preview, contentDescription = stringResource(R.string.new_cover), contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant, shape))
                 artwork == Edit.Clear || existing == null -> Box(
                     Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant, shape),
                     contentAlignment = Alignment.Center,
-                ) { Icon(Icons.Rounded.HideImage, contentDescription = "No cover", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+                ) { Icon(Icons.Rounded.HideImage, contentDescription = stringResource(R.string.no_cover), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
                 else -> ArtworkImage(existing, Modifier.fillMaxSize(), size = ArtSize.Thumb, shape = shape)
             }
         }
         Spacer(Modifier.width(16.dp))
         Column {
-            Text("Cover art", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.cover_art), style = MaterialTheme.typography.titleMedium)
             Text(
-                when {
-                    artwork is Edit.Set -> "New image will be embedded"
-                    artwork == Edit.Clear -> "Cover will be removed"
-                    mixed -> "Covers differ between files"
-                    existing == null -> "No embedded cover"
-                    else -> "Embedded in the file"
-                },
+                stringResource(
+                    when {
+                        artwork is Edit.Set -> R.string.cover_new
+                        artwork == Edit.Clear -> R.string.cover_removed
+                        mixed -> R.string.cover_mixed
+                        existing == null -> R.string.cover_none
+                        else -> R.string.cover_embedded
+                    },
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -355,12 +372,12 @@ private fun CoverEditor(
                 FilledTonalButton(onClick = onPick) {
                     Icon(Icons.Rounded.Image, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Choose")
+                    Text(stringResource(R.string.choose))
                 }
                 if (artwork == Edit.Keep) {
-                    TextButton(onClick = onRemove, enabled = existing != null || mixed) { Text("Remove") }
+                    TextButton(onClick = onRemove, enabled = existing != null || mixed) { Text(stringResource(R.string.remove)) }
                 } else {
-                    TextButton(onClick = onRevert) { Text("Undo") }
+                    TextButton(onClick = onRevert) { Text(stringResource(R.string.undo)) }
                 }
             }
         }
@@ -378,11 +395,11 @@ private fun FailureCard(title: String, failures: Map<TrackId, TagFailure>, snaps
             }
             failures.entries.take(8).forEach { (id, failure) ->
                 Text(
-                    "${snapshot[id]?.title ?: "Song ${id.raw}"}: ${failure.describe()}",
+                    stringResource(R.string.label_value, snapshot[id]?.title ?: stringResource(R.string.song_fallback, id.raw), failure.describe()),
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
-            if (failures.size > 8) Text("and ${failures.size - 8} more", style = MaterialTheme.typography.bodySmall)
+            if (failures.size > 8) Text(stringResource(R.string.and_more, failures.size - 8), style = MaterialTheme.typography.bodySmall)
         }
     }
 }
