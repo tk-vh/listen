@@ -78,6 +78,6 @@ internal object Lrclib {
                 best = lyrics
             }
         }
-        best
+        best?.let(ChineseText::simplified)
     }
 }
