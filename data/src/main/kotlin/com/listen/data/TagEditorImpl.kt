@@ -83,6 +83,16 @@ internal class TagEditorImpl(
         )
     }
 
+    override suspend fun lyrics(trackId: TrackId): String? = withContext(Dispatchers.IO) {
+        try {
+            scanner.queryOne(trackId.raw)?.let { readTags(it).text[TextField.Lyrics] }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+    }
+
     override suspend fun save(tracks: List<TrackId>, patch: TagPatch, expected: Map<TrackId, Long>): SaveOutcome =
         writing.withLock {
             withContext(Dispatchers.IO) { saveLocked(tracks.distinct(), patch, expected) }
@@ -219,7 +229,7 @@ internal class TagEditorImpl(
         val direct = media.dataPath?.let(::File)?.takeIf { it.canRead() }
         if (direct != null) return TagFileCodec.read(direct, format)
         staging.mkdirs()
-        val copy = File(staging, "${media.entity.id}$READ_COPY${TagFileCodec.extension(format)}")
+        val copy = File.createTempFile("${media.entity.id}$READ_COPY", ".${TagFileCodec.extension(format)}", staging)
         return try {
             files.copyToFile(trackUri(media.entity.id), copy)
             TagFileCodec.read(copy, format)

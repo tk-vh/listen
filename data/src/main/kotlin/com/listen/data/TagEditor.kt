@@ -21,6 +21,9 @@ interface TagEditor {
      * Without it, the indexed version is the reference.
      */
     suspend fun save(tracks: List<TrackId>, patch: TagPatch, expected: Map<TrackId, Long> = emptyMap()): SaveOutcome
+
+    /** The raw lyrics tag, for [com.listen.domain.Lyrics.parse]. Null when absent or the file cannot be read. */
+    suspend fun lyrics(trackId: TrackId): String?
 }
 
 sealed interface SaveOutcome {

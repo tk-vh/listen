@@ -75,6 +75,13 @@ class TagFileCodecTest(private val name: String) {
     }
 
     @Test
+    fun multiLineSyncedLyricsSurviveTheFile() {
+        val lrc = "[ar:Radiohead]\n[00:01.50]Please could you stop the noise\n[00:04.25]I'm trying to get some rest"
+        val values = fixture().roundTrip(patch(TextField.Lyrics to Edit.Set(lrc)))
+        assertEquals(lrc, values.text[TextField.Lyrics])
+    }
+
+    @Test
     fun keepLeavesUntouchedFieldsAndClearRemoves() {
         val file = fixture()
         file.roundTrip(
