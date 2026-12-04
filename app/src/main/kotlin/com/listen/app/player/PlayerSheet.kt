@@ -1,6 +1,7 @@
 package com.listen.app.player
 
 import android.os.SystemClock
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
@@ -272,7 +273,7 @@ fun PlayerSheet(
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(current == null) { if (current == null && sheet.isExpanded) sheet.collapse() }
-    PredictiveBackHandler(enabled = sheet.isExpanded && current != null) { events ->
+    PredictiveBackHandler(enabled = sheet.isExpanded && current != null && !sheet.lyricsVisible) { events ->
         try {
             events.collect { sheet.followBack(it.progress) }
             scope.launch { sheet.collapse() }
@@ -281,6 +282,7 @@ fun PlayerSheet(
             throw e
         }
     }
+    BackHandler(enabled = sheet.isExpanded && sheet.lyricsVisible) { sheet.toggleLyrics() }
     if (current == null) return
     LightOnDarkBars(enabled = sheet.isExpanded)
 
@@ -537,39 +539,41 @@ private fun NowPlaying(
                     .fillMaxSize()
                     .padding(top = topPad)
                     .navigationBarsPadding()
-                    .padding(horizontal = 28.dp, vertical = 8.dp),
+                    .padding(vertical = 8.dp),
             ) {
-                TitleBlock(row, graph.playlists.favorites.collectAsStateWithLifecycle().value.contains(row.track.id), onOpenArtist) { favorite ->
-                    graph.appScope.launch { graph.playlists.setFavorite(listOf(row.track.id), favorite) }
-                }
                 if (lyricsVisible) {
-                    LyricsOverlay(row.track.id, state, Modifier.weight(1f).fillMaxWidth().padding(top = 12.dp))
+                    LyricsOverlay(row.track.id, state, Modifier.weight(1f).fillMaxWidth())
                 } else {
-                    Spacer(Modifier.weight(1f))
-                }
-                ElasticScrubber(state.progress, state.isPlaying, onSeek = player::seekTo)
-                Spacer(Modifier.height(8.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    PlayModeButton(state.mode) {
-                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                        player.setMode(state.mode.next())
+                    Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 28.dp)) {
+                        TitleBlock(row, graph.playlists.favorites.collectAsStateWithLifecycle().value.contains(row.track.id), onOpenArtist) { favorite ->
+                            graph.appScope.launch { graph.playlists.setFavorite(listOf(row.track.id), favorite) }
+                        }
+                        Spacer(Modifier.weight(1f))
+                        ElasticScrubber(state.progress, state.isPlaying, onSeek = player::seekTo)
+                        Spacer(Modifier.height(8.dp))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            PlayModeButton(state.mode) {
+                                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                player.setMode(state.mode.next())
+                            }
+                            IconButton(onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                                player.previous()
+                            }, modifier = Modifier.size(56.dp)) { Icon(Icons.Rounded.SkipPrevious, contentDescription = stringResource(R.string.previous), modifier = Modifier.size(40.dp)) }
+                            PlayPauseButton(state.isPlaying) {
+                                haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                                player.toggle()
+                            }
+                            IconButton(onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                                player.next()
+                            }, modifier = Modifier.size(56.dp)) { Icon(Icons.Rounded.SkipNext, contentDescription = stringResource(R.string.next), modifier = Modifier.size(40.dp)) }
+                            SleepButton(state.sleep) { panel = PlayerPanel.Sleep }
+                        }
                     }
-                    IconButton(onClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
-                        player.previous()
-                    }, modifier = Modifier.size(56.dp)) { Icon(Icons.Rounded.SkipPrevious, contentDescription = stringResource(R.string.previous), modifier = Modifier.size(40.dp)) }
-                    PlayPauseButton(state.isPlaying) {
-                        haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
-                        player.toggle()
-                    }
-                    IconButton(onClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
-                        player.next()
-                    }, modifier = Modifier.size(56.dp)) { Icon(Icons.Rounded.SkipNext, contentDescription = stringResource(R.string.next), modifier = Modifier.size(40.dp)) }
-                    SleepButton(state.sleep) { panel = PlayerPanel.Sleep }
                 }
                 Spacer(Modifier.height(12.dp))
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 28.dp), verticalAlignment = Alignment.CenterVertically) {
                     val next = state.queue.getOrNull(state.currentIndex + 1)
                     TextButton(onClick = { panel = PlayerPanel.Queue }, modifier = Modifier.weight(1f)) {
                         Icon(Icons.AutoMirrored.Rounded.QueueMusic, contentDescription = null, tint = Color.White)
@@ -590,9 +594,9 @@ private fun NowPlaying(
                         )
                     }
                     TextButton(onClick = { onEditTags(row.track.id) }) {
-                        Icon(Icons.Rounded.Edit, contentDescription = null, tint = Color.White)
-                        Spacer(Modifier.size(8.dp))
-                        Text(stringResource(R.string.edit_tags), color = Color.White)
+                        Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.edit_tags), tint = Color.White)
+//                        Spacer(Modifier.size(8.dp))
+//                        Text(stringResource(R.string.edit_tags), color = Color.White)
                     }
                 }
             }

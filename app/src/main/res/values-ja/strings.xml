@@ -139,6 +139,11 @@
     <string name="resume_visualizer">ビジュアルを再開</string>
     <string name="lyrics">歌詞</string>
     <string name="no_lyrics">このファイルに歌詞はありません</string>
+    <string name="search_lyrics">LRCLIB で検索</string>
+    <string name="searching_lyrics">LRCLIB を検索中…</string>
+    <string name="lyrics_not_found">LRCLIB で歌詞が見つかりません</string>
+    <string name="lyrics_saved">歌詞をファイルに保存しました</string>
+    <string name="lyrics_save_failed">歌詞をファイルに保存できませんでした</string>
     <string name="next_track">次：%1$s</string>
     <string name="queue">キュー</string>
     <string name="add_to_favorites">お気に入りに追加</string>

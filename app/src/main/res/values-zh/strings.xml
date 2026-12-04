@@ -138,6 +138,11 @@
     <string name="resume_visualizer">继续动效</string>
     <string name="lyrics">歌词</string>
     <string name="no_lyrics">此文件没有歌词</string>
+    <string name="search_lyrics">在线搜索歌词</string>
+    <string name="searching_lyrics">正在搜索 LRCLIB…</string>
+    <string name="lyrics_not_found">LRCLIB 没有找到歌词</string>
+    <string name="lyrics_saved">歌词已写入文件</string>
+    <string name="lyrics_save_failed">歌词写入文件失败</string>
     <string name="next_track">下一首：%1$s</string>
     <string name="queue">队列</string>
     <string name="add_to_favorites">添加到我喜欢</string>
