@@ -6,6 +6,7 @@ import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -19,6 +20,7 @@ import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.DraggableState
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -53,6 +55,8 @@ import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.DropdownMenu
@@ -95,6 +99,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -130,7 +135,14 @@ class PlayerSheetState(initial: Float) {
         private set
     var isExpanded by mutableStateOf(initial == 1f)
         private set
+    /** Full-screen cover visibility. Swipe up on Now Playing toggles it so the aurora shows. */
+    var artVisible by mutableStateOf(true)
+        private set
     internal var travelPx = 1f
+
+    fun toggleArt() {
+        artVisible = !artVisible
+    }
 
     internal val draggable = DraggableState { delta -> fraction = (fraction - delta / travelPx).coerceIn(0f, 1f) }
 
@@ -161,7 +173,16 @@ class PlayerSheetState(initial: Float) {
     }
 
     companion object {
-        val Saver = Saver<PlayerSheetState, Boolean>(save = { it.isExpanded }, restore = { PlayerSheetState(if (it) 1f else 0f) })
+        val Saver = Saver<PlayerSheetState, Any>(
+            save = { booleanArrayOf(it.isExpanded, it.artVisible) },
+            restore = { saved ->
+                when (saved) {
+                    is BooleanArray -> PlayerSheetState(if (saved[0]) 1f else 0f).apply { artVisible = saved[1] }
+                    is Boolean -> PlayerSheetState(if (saved) 1f else 0f)
+                    else -> PlayerSheetState(0f)
+                }
+            },
+        )
     }
 }
 
@@ -184,6 +205,32 @@ private fun Modifier.pinned(window: () -> Rect, to: Rect): Modifier = layout { m
         val w = window()
         placeable.place((to.left - w.left).roundToInt(), (to.top - w.top).roundToInt())
     }
+}
+
+/** Vertical fling on the Now Playing surface: up toggles the cover, down collapses the sheet. */
+private fun Modifier.verticalSwipe(
+    enabled: Boolean,
+    onSwipeUp: () -> Unit,
+    onSwipeDown: () -> Unit,
+): Modifier = if (!enabled) this else pointerInput(enabled) {
+    val threshold = 56.dp.toPx()
+    var total = 0f
+    detectVerticalDragGestures(
+        onDragStart = { total = 0f },
+        onDragCancel = { total = 0f },
+        onDragEnd = {
+            val travelled = total
+            total = 0f
+            when {
+                travelled <= -threshold -> onSwipeUp()
+                travelled >= threshold -> onSwipeDown()
+            }
+        },
+        onVerticalDrag = { change, amount ->
+            total += amount
+            change.consume()
+        },
+    )
 }
 
 private enum class PlayerPanel { Queue, Sleep }
@@ -222,6 +269,8 @@ fun PlayerSheet(
     val artSwipe = rememberSkipSwipe(onNext = player::next, onPrevious = player::previous)
     val showFull by remember { derivedStateOf { sheet.fraction > 0f } }
     val showMini by remember { derivedStateOf { sheet.fraction < 1f } }
+    val artShown = !sheet.isExpanded || sheet.artVisible
+    val artAlpha by animateFloatAsState(if (artShown) 1f else 0f, tween(280), label = "artAlpha")
     val miniColor = lerp(MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.colorScheme.primary, 0.12f)
     val accent = MaterialTheme.colorScheme.primary
 
@@ -269,6 +318,9 @@ fun PlayerSheet(
                         row = current,
                         fullArt = geometry.fullArt,
                         player = player,
+                        expanded = sheet.isExpanded,
+                        artVisible = sheet.artVisible,
+                        onToggleArt = { sheet.toggleArt() },
                         onCollapse = { scope.launch { sheet.collapse() } },
                         onOpenArtist = onOpenArtist,
                         onEditTags = onEditTags,
@@ -300,21 +352,36 @@ fun PlayerSheet(
                 .graphicsLayer {
                     val f = sheet.fraction
                     val breathe = if (playback.value.isPlaying) 1f else 0.86f
-                    val s = lerp(1f, breathe, f)
+                    val s = lerp(1f, breathe, f) * lerp(0.9f, 1f, artAlpha)
                     scaleX = s
                     scaleY = s
                     translationX = miniSwipe.offset + artSwipe.offset
+                    translationY = -(1f - artAlpha) * geometry.fullArt.height * 0.3f
                     rotationZ = artSwipe.offset / size.width * 6f
-                    alpha = 1f - 0.4f * artSwipe.progress
+                    alpha = artAlpha * (1f - 0.4f * artSwipe.progress)
                     shape = RoundedCornerShape(lerp(10.dp.toPx(), 26.dp.toPx(), f))
                     clip = true
-                    shadowElevation = lerp(0f, 28.dp.toPx(), f)
+                    shadowElevation = lerp(0f, 28.dp.toPx(), f) * artAlpha
                 }
-                .draggable(sheet.draggable, Orientation.Vertical, onDragStopped = { sheet.settle(it) })
-                .skipSwipe(artSwipe, enabled = sheet.isExpanded)
-                .clickable(interactionSource = null, indication = null) {
-                    if (sheet.isExpanded) player.toggle() else scope.launch { sheet.expand() }
-                },
+                // When the cover is hidden, drop its gestures so swipes reach the surface behind it.
+                .then(
+                    if (!artShown) {
+                        Modifier
+                    } else if (sheet.isExpanded) {
+                        Modifier
+                            .verticalSwipe(
+                                enabled = true,
+                                onSwipeUp = { sheet.toggleArt() },
+                                onSwipeDown = { scope.launch { sheet.collapse() } },
+                            )
+                            .skipSwipe(artSwipe, enabled = true)
+                            .clickable(interactionSource = null, indication = null) { player.toggle() }
+                    } else {
+                        Modifier
+                            .draggable(sheet.draggable, Orientation.Vertical, onDragStopped = { sheet.settle(it) })
+                            .clickable(interactionSource = null, indication = null) { scope.launch { sheet.expand() } }
+                    },
+                ),
         )
     }
 }
@@ -387,6 +454,9 @@ private fun NowPlaying(
     row: QueueRow,
     fullArt: Rect,
     player: Player,
+    expanded: Boolean,
+    artVisible: Boolean,
+    onToggleArt: () -> Unit,
     onCollapse: () -> Unit,
     onOpenArtist: (ArtistName) -> Unit,
     onEditTags: (TrackId) -> Unit,
@@ -396,12 +466,15 @@ private fun NowPlaying(
     val haptics = LocalHapticFeedback.current
     var panel by remember { mutableStateOf<PlayerPanel?>(null) }
     val artBottom = with(LocalDensity.current) { fullArt.bottom.toDp() }
+    val topUnderBar = with(LocalDensity.current) { fullArt.top.toDp() } + 12.dp
+    val topPad by animateDpAsState(if (artVisible) artBottom + 28.dp else topUnderBar, tween(320), label = "topPad")
 
     CompositionLocalProvider(LocalContentColor provides Color.White) {
         Box(
             Modifier
                 .fillMaxSize()
-                .background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.55f))),
+                .background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.55f)))
+                .verticalSwipe(enabled = expanded, onSwipeUp = onToggleArt, onSwipeDown = onCollapse),
         ) {
             Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onCollapse) { Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Collapse", modifier = Modifier.size(32.dp)) }
@@ -412,12 +485,18 @@ private fun NowPlaying(
                         style = MaterialTheme.typography.labelLarge.tabular(),
                     )
                 }
-                Spacer(Modifier.size(48.dp))
+                IconButton(onClick = onToggleArt) {
+                    Icon(
+                        if (artVisible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                        contentDescription = if (artVisible) "Hide cover" else "Show cover",
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
             }
             Column(
                 Modifier
                     .fillMaxSize()
-                    .padding(top = artBottom + 28.dp)
+                    .padding(top = topPad)
                     .navigationBarsPadding()
                     .padding(horizontal = 28.dp, vertical = 8.dp),
             ) {

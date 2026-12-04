@@ -218,20 +218,21 @@ uniform float3 c1;
 uniform float3 c2;
 uniform float3 c3;
 
-float hash(float2 p) {
-    p = fract(p * float2(123.34, 456.21));
-    p += dot(p, p + 45.32);
-    return fract(p.x * p.y);
+// Gradient noise instead of value noise. Gradients at the lattice corners, quintic fade, and a
+// rotated octave each step keep the field smooth; value noise left its square lattice visible.
+float2 gradient(float2 p) {
+    float2 k = float2(dot(p, float2(127.1, 311.7)), dot(p, float2(269.5, 183.3)));
+    return -1.0 + 2.0 * fract(float2(sin(k.x), sin(k.y)) * 43758.5453123);
 }
 
-float noise(float2 p) {
+float gnoise(float2 p) {
     float2 i = floor(p);
     float2 f = fract(p);
-    float2 u = f * f * (3.0 - 2.0 * f);
-    float a = hash(i);
-    float b = hash(i + float2(1.0, 0.0));
-    float c = hash(i + float2(0.0, 1.0));
-    float d = hash(i + float2(1.0, 1.0));
+    float2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    float a = dot(gradient(i), f);
+    float b = dot(gradient(i + float2(1.0, 0.0)), f - float2(1.0, 0.0));
+    float c = dot(gradient(i + float2(0.0, 1.0)), f - float2(0.0, 1.0));
+    float d = dot(gradient(i + float2(1.0, 1.0)), f - float2(1.0, 1.0));
     return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
 }
 
@@ -239,11 +240,11 @@ float fbm(float2 p) {
     float v = 0.0;
     float a = 0.5;
     for (int i = 0; i < 4; i++) {
-        v += a * noise(p);
-        p = p * 2.03 + float2(17.1, 9.2);
+        v += a * gnoise(p);
+        p = float2(0.8 * p.x - 0.6 * p.y, 0.6 * p.x + 0.8 * p.y) * 2.03 + float2(17.1, 9.2);
         a *= 0.5;
     }
-    return v;
+    return clamp(v * 0.8 + 0.5, 0.0, 1.0);
 }
 
 half4 main(float2 fragCoord) {
