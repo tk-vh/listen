@@ -50,7 +50,26 @@ value class AudioPath private constructor(val raw: String) {
     val folder: FolderPath get() = FolderPath(raw.substring(0, maxOf(raw.lastIndexOf('/'), raw.indexOf(':')) + 1))
     val fileName: String get() = raw.substring(maxOf(raw.lastIndexOf('/'), raw.indexOf(':')) + 1)
 
+    /**
+     * This file under [name] in the same folder, or null when MediaStore would not keep [name] as
+     * typed (hidden, reserved characters, over the file system's byte limit) or the extension
+     * changes, which would change the format the file is indexed as.
+     */
+    fun renamed(name: String): AudioPath? {
+        val valid = name.substringBeforeLast('.').isNotBlank() &&
+            !name.startsWith('.') &&
+            name.none { it < ' ' || it == '\u007f' || it in RESERVED } &&
+            name.encodeToByteArray().size <= MAX_NAME_BYTES &&
+            name.substringAfterLast('.', "").equals(fileName.substringAfterLast('.', ""), ignoreCase = true)
+        return if (valid) AudioPath(folder.raw + name) else null
+    }
+
     companion object {
+        private const val MAX_NAME_BYTES = 255
+
+        /** Characters MediaStore replaces with '_' when it moves a file. */
+        private const val RESERVED = "\"*/:<>?\\|"
+
         fun of(volume: String, relativePath: String, displayName: String): AudioPath {
             require(displayName.isNotBlank() && '/' !in displayName && '\\' !in displayName) {
                 "invalid file name: '$displayName'"

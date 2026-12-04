@@ -15,6 +15,7 @@ class LibraryTest {
             blacklisted += rules
         }
         override suspend fun restore(rules: Collection<BlacklistRule>) = Unit
+        override suspend fun rename(trackId: TrackId, fileName: String) = RenameResult.Failed
     }
 
     @Test

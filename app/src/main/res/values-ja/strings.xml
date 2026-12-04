@@ -226,6 +226,12 @@
     <string name="remove">削除</string>
     <string name="song_fallback">曲 %1$d</string>
     <string name="and_more">ほか %1$d 件</string>
+    <string name="file_path">ファイルパス</string>
+    <string name="file_name">ファイル名</string>
+    <string name="file_name_invalid">無効なファイル名です。拡張子は変えずに、/ \\ : * ? \" &lt; &gt; | を使わないでください</string>
+    <string name="file_name_taken">このフォルダには同じ名前のファイルがすでにあります</string>
+    <string name="rename_failed">ファイル名を変更できませんでした</string>
+    <string name="file_renamed">ファイル名を変更しました</string>
 
     <!-- Settings -->
     <string name="theme_studio">テーマスタジオ</string>

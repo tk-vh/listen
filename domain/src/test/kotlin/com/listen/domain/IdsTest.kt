@@ -61,6 +61,29 @@ class IdsTest {
     }
 
     @Test
+    fun `renaming keeps the folder and accepts the same extension in any case`() {
+        val path = AudioPath.of("external_primary", "Music/Live", "Song.mp3")
+        assertEquals(AudioPath.of("external_primary", "Music/Live", "Other no.mp3"), path.renamed("Other no.mp3"))
+        assertEquals("external_primary:Music/Live/New.MP3", path.renamed("New.MP3")?.raw)
+        assertEquals("external_primary:Music/Live/歌曲 2.mp3", path.renamed("歌曲 2.mp3")?.raw)
+        assertEquals("external_primary:Root.flac", AudioPath.of("external_primary", "", "a.flac").renamed("Root.flac")?.raw)
+    }
+
+    @Test
+    fun `renaming rejects names MediaStore would change or that change the format`() {
+        val path = AudioPath.of("external_primary", "Music", "Song.mp3")
+        val rejected = listOf(
+            "", " ", ".mp3", " .mp3", ".hidden.mp3",
+            "a/b.mp3", "a\\b.mp3", "a:b.mp3", "a?.mp3", "a*.mp3", "a\"b.mp3", "a<b>.mp3", "a|b.mp3", "a\u0000.mp3", "a\nb.mp3",
+            "Song.flac", "Song", "Song.mp3 ", "Song.mp3.bak",
+            "歌".repeat(84) + ".mp3",
+        )
+        for (name in rejected) assertEquals("accepted '$name'", null, path.renamed(name))
+        assertEquals(255, ("歌".repeat(83) + "ab.mp3").encodeToByteArray().size)
+        assertTrue(path.renamed("歌".repeat(83) + "ab.mp3") != null)
+    }
+
+    @Test
     fun `artist names compare by folded key and keep display spelling`() {
         val a = ArtistName.of("  Beyoncé   Knowles ")
         assertEquals("Beyoncé Knowles", a.display)

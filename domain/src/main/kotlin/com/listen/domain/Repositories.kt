@@ -21,9 +21,25 @@ interface Library {
     suspend fun blacklistTracks(ids: Collection<TrackId>) = blacklist(snapshot.value.rulesFor(ids))
 
     suspend fun restore(rules: Collection<BlacklistRule>)
+
+    /** Renames the file within its folder. The id stays, so playlists, favorites and the queue keep it. */
+    suspend fun rename(trackId: TrackId, fileName: String): RenameResult
 }
 
 data class ScanReport(val added: Int, val updated: Int, val remapped: Int, val removed: Int)
+
+enum class RenameResult {
+    Done,
+
+    /** Rejected by [AudioPath.renamed]. */
+    InvalidName,
+
+    /** Another file in the folder has this name, ignoring case like the storage does. */
+    NameTaken,
+
+    /** Nothing changed: no write access, the file is gone, or MediaStore would not keep the name. */
+    Failed,
+}
 
 /**
  * Custom playlists and favorites. All Songs and Favorites resolve through the snapshot.

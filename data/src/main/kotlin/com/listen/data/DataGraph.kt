@@ -15,8 +15,8 @@ class DataGraph(context: Context, appScope: CoroutineScope) {
     private val app = context.applicationContext
     private val db = Room.databaseBuilder(app, ListenDatabase::class.java, "listen.db").build()
     private val scanner = MediaStoreScanner(app, db.tracks())
-    private val libraryImpl = LibraryImpl(db, scanner, appScope)
     private val files = MediaFiles(app)
+    private val libraryImpl = LibraryImpl(db, scanner, files, appScope)
     private val editor = TagEditorImpl(
         context = app,
         tracks = db.tracks(),

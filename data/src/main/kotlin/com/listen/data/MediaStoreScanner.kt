@@ -63,6 +63,10 @@ internal class MediaStoreScanner(private val context: Context, private val track
     fun queryOne(id: Long): MediaRow? =
         query(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, "${MediaStore.Audio.Media._ID} = ?", arrayOf(id.toString()))?.firstOrNull()
 
+    /** Matches ignoring case, like the storage does. */
+    fun queryAt(dataPath: String): MediaRow? =
+        query(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, "${MediaStore.Audio.Media.DATA} = ? COLLATE NOCASE", arrayOf(dataPath))?.firstOrNull()
+
     private fun query(uri: Uri, selection: String?, args: Array<String>?): List<MediaRow>? {
         val projection = buildList {
             add(MediaStore.Audio.Media._ID)

@@ -229,6 +229,12 @@
     <string name="remove">Remove</string>
     <string name="song_fallback">Song %1$d</string>
     <string name="and_more">and %1$d more</string>
+    <string name="file_path">File path</string>
+    <string name="file_name">File name</string>
+    <string name="file_name_invalid">Invalid file name. Keep the extension and avoid / \\ : * ? \" &lt; &gt; |</string>
+    <string name="file_name_taken">Another file in this folder already has this name</string>
+    <string name="rename_failed">Couldn\'t rename the file</string>
+    <string name="file_renamed">File renamed</string>
 
     <!-- Settings -->
     <string name="theme_studio">Theme studio</string>

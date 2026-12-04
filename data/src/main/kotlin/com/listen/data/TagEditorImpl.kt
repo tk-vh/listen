@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.RecoverableSecurityException
 import android.content.Context
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
@@ -122,7 +123,7 @@ internal class TagEditorImpl(
             if (failure != null) failed[id] = failure else targets += Target(id, media!!)
         }
 
-        consent(targets)?.let { return SaveOutcome.NeedsConsent(it) }
+        consent(targets.map { it.uri })?.let { return SaveOutcome.NeedsConsent(it) }
 
         val saved = ArrayList<TrackId>()
         for (target in targets) {
@@ -138,17 +139,20 @@ internal class TagEditorImpl(
         return SaveOutcome.Done(saved, failed)
     }
 
+    override suspend fun requestWrite(tracks: List<TrackId>): ConsentRequest? =
+        withContext(Dispatchers.IO) { consent(tracks.distinct().map { trackUri(it.raw) }) }
+
     /**
      * API 30+: one createWriteRequest for every file without a grant. API 29: the platform only
      * offers a per-file RecoverableSecurityException, so the first one is surfaced. Below 29 the
      * WRITE_EXTERNAL_STORAGE permission is checked in [writable] instead.
      */
-    private fun consent(targets: List<Target>): ConsentRequest? = when {
-        Build.VERSION.SDK_INT >= 30 -> targets.map { it.uri }.filterNot(files::hasWriteGrant).takeIf { it.isNotEmpty() }
+    private fun consent(uris: List<Uri>): ConsentRequest? = when {
+        Build.VERSION.SDK_INT >= 30 -> uris.filterNot(files::hasWriteGrant).takeIf { it.isNotEmpty() }
             ?.let { ConsentRequest(MediaStore.createWriteRequest(context.contentResolver, it).intentSender) }
-        Build.VERSION.SDK_INT == 29 -> targets.firstNotNullOfOrNull { target ->
+        Build.VERSION.SDK_INT == 29 -> uris.firstNotNullOfOrNull { uri ->
             try {
-                context.contentResolver.openFileDescriptor(target.uri, "rw")?.close()
+                context.contentResolver.openFileDescriptor(uri, "rw")?.close()
                 null
             } catch (e: RecoverableSecurityException) {
                 ConsentRequest(e.userAction.actionIntent.intentSender)

@@ -11,7 +11,7 @@ import com.listen.domain.TrackId
 import kotlin.time.Duration
 
 internal enum class Action {
-    Play, PlayNext, Enqueue, Toggle, Next, Previous, Seek, Skip, Mode, Move, Remove, Sleep, Extend, CycleMode, Favorite;
+    Play, PlayNext, Enqueue, Toggle, Next, Previous, Seek, Skip, Mode, Move, Remove, Sleep, Extend, CycleMode, Favorite, Reload;
 
     val sessionCommand = SessionCommand("com.listen.playback.$name", Bundle.EMPTY)
 }
@@ -32,6 +32,7 @@ internal sealed class ListenCommand(val action: Action) {
     class Extend(val by: Duration) : ListenCommand(Action.Extend)
     data object CycleMode : ListenCommand(Action.CycleMode)
     data object Favorite : ListenCommand(Action.Favorite)
+    data object Reload : ListenCommand(Action.Reload)
 
     fun arguments() = Bundle().apply {
         when (val c = this@ListenCommand) {
@@ -59,7 +60,7 @@ internal sealed class ListenCommand(val action: Action) {
                 }
             }
             is Extend -> putString("duration", c.by.toString())
-            Toggle, Next, Previous, CycleMode, Favorite -> Unit
+            Toggle, Next, Previous, CycleMode, Favorite, Reload -> Unit
         }
     }
 
@@ -93,6 +94,7 @@ internal sealed class ListenCommand(val action: Action) {
                 Action.Extend -> Extend(duration()?.takeIf { it.isFinite() } ?: return null)
                 Action.CycleMode -> CycleMode
                 Action.Favorite -> Favorite
+                Action.Reload -> Reload
             }
         }
 

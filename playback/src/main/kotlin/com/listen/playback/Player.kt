@@ -26,6 +26,9 @@ interface Player {
     fun removeFromQueue(entry: QueueEntryId)
     fun sleep(request: SleepRequest?)
     fun extendSleep(by: Duration)
+
+    /** Reopens the loaded files at the same position, so a file rewritten in place is read afresh. */
+    fun reload()
 }
 
 data class QueueRow(val entry: QueueEntryId, val track: Track)

@@ -9,6 +9,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -67,6 +68,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.listen.app.AppGraph
 import com.listen.app.R
 import com.listen.app.artwork.ArtSize
 import com.listen.app.artwork.ArtworkImage
@@ -75,15 +77,18 @@ import com.listen.app.ui.LocalActions
 import com.listen.app.ui.LocalAppGraph
 import com.listen.app.ui.LocalContentBottom
 import com.listen.app.ui.ScreenHeader
+import com.listen.data.ConsentRequest
 import com.listen.data.SaveOutcome
 import com.listen.domain.Artwork
 import com.listen.domain.Edit
 import com.listen.domain.FieldValue
 import com.listen.domain.LibrarySnapshot
+import com.listen.domain.RenameResult
 import com.listen.domain.TagFailure
 import com.listen.domain.TagPatch
 import com.listen.domain.TagSheet
 import com.listen.domain.TextField
+import com.listen.domain.Track
 import com.listen.domain.TrackId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -103,6 +108,33 @@ private sealed interface SavePhase {
     data object Idle : SavePhase
     data object Saving : SavePhase
     data class Partial(val saved: Int, val failed: Map<TrackId, TagFailure>) : SavePhase
+}
+
+private data class SaveRequest(val patch: TagPatch, val fileName: String?)
+
+private sealed interface SaveResult {
+    class NeedsConsent(val request: ConsentRequest) : SaveResult
+    data class Partial(val saved: Int, val failed: Map<TrackId, TagFailure>) : SaveResult
+
+    /** [tagsSaved] is 0 when only the name changed; [renamed] is null when it did not. */
+    data class Finished(val tagsSaved: Int, val renamed: RenameResult?) : SaveResult
+}
+
+@StringRes
+private fun RenameResult.message(): Int = when (this) {
+    RenameResult.Done -> R.string.file_renamed
+    RenameResult.InvalidName -> R.string.file_name_invalid
+    RenameResult.NameTaken -> R.string.file_name_taken
+    RenameResult.Failed -> R.string.rename_failed
+}
+
+/** Checked against the index for instant feedback; [com.listen.domain.Library.rename] checks the storage itself. */
+@StringRes
+private fun renameProblem(track: Track, name: String, snapshot: LibrarySnapshot): Int? {
+    val target = track.path.renamed(name) ?: return R.string.file_name_invalid
+    val taken = (snapshot.visible.asSequence() + snapshot.hidden.asSequence().map { it.track })
+        .any { it.id != track.id && it.path.raw.equals(target.raw, ignoreCase = true) }
+    return if (taken) R.string.file_name_taken else null
 }
 
 @Composable
@@ -182,10 +214,12 @@ private fun Editor(sheet: TagSheet, onBack: () -> Unit) {
     var artwork by remember { mutableStateOf<Edit<Artwork>>(Edit.Keep) }
     var artPreview by remember { mutableStateOf<ImageBitmap?>(null) }
     var phase by remember { mutableStateOf<SavePhase>(SavePhase.Idle) }
-    var pending by remember { mutableStateOf<TagPatch?>(null) }
+    var pending by remember { mutableStateOf<SaveRequest?>(null) }
     var consentGrants by remember { mutableIntStateOf(0) }
+    var nameDraft by rememberSaveable { mutableStateOf<String?>(null) }
     val ids = sheet.tracks
     val writable = ids.count { it !in sheet.readOnly }
+    val file = ids.singleOrNull()?.let { snapshot[it] }
 
     fun original(field: TextField) = sheet.fields[field] ?: FieldValue.Empty
     fun edit(field: TextField): Edit<String> {
@@ -198,6 +232,8 @@ private fun Editor(sheet: TagSheet, onBack: () -> Unit) {
     }
     val patch = TagPatch(TextField.entries.associateWith(::edit).filterValues { it != Edit.Keep }, artwork)
     val problems = patch.problems().associateBy { it.field }
+    val newName = nameDraft?.trim()?.takeIf { file != null && it != file.path.fileName }
+    val nameProblem = if (file != null && newName != null) renameProblem(file, newName, snapshot) else null
 
     val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
@@ -208,18 +244,40 @@ private fun Editor(sheet: TagSheet, onBack: () -> Unit) {
         }
     }
 
-    fun save(request: TagPatch) {
+    /** Tags first, so their consent also covers the rename. */
+    suspend fun AppGraph.commit(request: SaveRequest): SaveResult {
+        var tagsSaved = 0
+        if (!request.patch.isEmpty) {
+            when (val outcome = tagEditor.save(ids, request.patch, sheet.versions)) {
+                is SaveOutcome.NeedsConsent -> return SaveResult.NeedsConsent(outcome.request)
+                is SaveOutcome.Done -> {
+                    // The file was rewritten in place; a player that had it open would keep reading stale offsets.
+                    if (player.state.value.current?.let { it.track.id in outcome.saved } == true) player.reload()
+                    if (outcome.failed.isNotEmpty()) return SaveResult.Partial(outcome.saved.size, outcome.failed)
+                    tagsSaved = outcome.saved.size
+                }
+            }
+        } else if (request.fileName != null) {
+            tagEditor.requestWrite(ids)?.let { return SaveResult.NeedsConsent(it) }
+        }
+        return SaveResult.Finished(tagsSaved, request.fileName?.let { library.rename(ids.single(), it) })
+    }
+
+    fun save(request: SaveRequest) {
         phase = SavePhase.Saving
         pending = request
         scope.launch {
-            when (val outcome = actions.attempt { tagEditor.save(ids, request, sheet.versions) }) {
+            when (val result = actions.attempt { commit(request) }) {
                 null -> phase = SavePhase.Idle
-                is SaveOutcome.NeedsConsent -> consent.launch(IntentSenderRequest.Builder(outcome.request.sender).build())
-                is SaveOutcome.Done -> if (outcome.failed.isEmpty()) {
-                    actions.notify(if (outcome.saved.size == 1) context.getString(R.string.tags_saved) else context.getString(R.string.saved_files, outcome.saved.size))
-                    onBack()
-                } else {
-                    phase = SavePhase.Partial(outcome.saved.size, outcome.failed)
+                is SaveResult.NeedsConsent -> consent.launch(IntentSenderRequest.Builder(result.request.sender).build())
+                is SaveResult.Partial -> phase = SavePhase.Partial(result.saved, result.failed)
+                is SaveResult.Finished -> {
+                    if (result.tagsSaved > 0) {
+                        actions.notify(if (result.tagsSaved == 1) context.getString(R.string.tags_saved) else context.getString(R.string.saved_files, result.tagsSaved))
+                    }
+                    result.renamed?.let { actions.notify(context.getString(it.message())) }
+                    // Saved tags make the sheet's versions stale, so only a rename-only failure stays to be corrected.
+                    if (result.renamed == null || result.renamed == RenameResult.Done || result.tagsSaved > 0) onBack() else phase = SavePhase.Idle
                 }
             }
         }
@@ -250,8 +308,8 @@ private fun Editor(sheet: TagSheet, onBack: () -> Unit) {
             onBack = onBack,
         ) {
             Button(
-                onClick = { save(patch) },
-                enabled = !saving && !patch.isEmpty && problems.isEmpty() && writable > 0,
+                onClick = { save(SaveRequest(patch, newName)) },
+                enabled = !saving && (!patch.isEmpty || newName != null) && problems.isEmpty() && (patch.isEmpty || writable > 0) && nameProblem == null,
             ) {
                 if (saving) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text(stringResource(R.string.save))
             }
@@ -264,6 +322,31 @@ private fun Editor(sheet: TagSheet, onBack: () -> Unit) {
                 .padding(bottom = LocalContentBottom.current),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            if (file != null) {
+                OutlinedTextField(
+                    value = file.path.raw,
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text(stringResource(R.string.file_path)) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = nameDraft ?: file.path.fileName,
+                    onValueChange = { nameDraft = it },
+                    label = { Text(stringResource(R.string.file_name)) },
+                    supportingText = nameProblem?.let { { Text(stringResource(it)) } },
+                    isError = nameProblem != null,
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
+                    trailingIcon = if (nameDraft != null) {
+                        { IconButton(onClick = { nameDraft = null }) { Icon(Icons.AutoMirrored.Rounded.Undo, contentDescription = stringResource(R.string.revert_field, stringResource(R.string.file_name))) } }
+                    } else {
+                        null
+                    },
+                    enabled = !saving,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
             if (sheet.readOnly.isNotEmpty()) {
                 FailureCard(
                     title = if (writable == 0) stringResource(R.string.files_cant_be_edited) else stringResource(R.string.some_files_cant_be_edited, sheet.readOnly.size, ids.size),

@@ -22,6 +22,9 @@ interface TagEditor {
      */
     suspend fun save(tracks: List<TrackId>, patch: TagPatch, expected: Map<TrackId, Long> = emptyMap()): SaveOutcome
 
+    /** The system dialog that grants write access to [tracks] for changes other than tags, or null when no grant is missing. */
+    suspend fun requestWrite(tracks: List<TrackId>): ConsentRequest?
+
     /** The raw lyrics tag, for [com.listen.domain.Lyrics.parse]. Null when absent or the file cannot be read. */
     suspend fun lyrics(trackId: TrackId): String?
 }

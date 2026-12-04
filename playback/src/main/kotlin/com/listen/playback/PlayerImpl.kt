@@ -166,4 +166,5 @@ internal class PlayerImpl(
     override fun removeFromQueue(entry: QueueEntryId) = dispatch(ListenCommand.Remove(entry))
     override fun sleep(request: SleepRequest?) = dispatch(ListenCommand.Sleep(request))
     override fun extendSleep(by: Duration) = dispatch(ListenCommand.Extend(by))
+    override fun reload() = dispatch(ListenCommand.Reload)
 }

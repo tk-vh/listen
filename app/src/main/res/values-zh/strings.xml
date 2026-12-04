@@ -225,6 +225,12 @@
     <string name="remove">移除</string>
     <string name="song_fallback">歌曲 %1$d</string>
     <string name="and_more">还有 %1$d 个</string>
+    <string name="file_path">文件路径</string>
+    <string name="file_name">文件名</string>
+    <string name="file_name_invalid">文件名无效。请保留扩展名，且不要使用 / \\ : * ? \" &lt; &gt; |</string>
+    <string name="file_name_taken">此文件夹中已有同名文件</string>
+    <string name="rename_failed">无法重命名文件</string>
+    <string name="file_renamed">文件已重命名</string>
 
     <!-- Settings -->
     <string name="theme_studio">主题工坊</string>

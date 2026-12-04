@@ -170,6 +170,12 @@ class PlaybackService : MediaSessionService() {
             }
             is ListenCommand.Sleep -> sleep.set(c.request)
             is ListenCommand.Extend -> sleep.extend(c.by)
+            // stop() keeps the playlist, position and playWhenReady; prepare() opens the files again.
+            // An idle player without an error has opened nothing yet, and preparing it would post the notification.
+            ListenCommand.Reload -> if (exo.mediaItemCount > 0 && (exo.playbackState != MediaPlayer.STATE_IDLE || exo.playerError != null)) {
+                exo.stop()
+                exo.prepare()
+            }
         }
     }
 

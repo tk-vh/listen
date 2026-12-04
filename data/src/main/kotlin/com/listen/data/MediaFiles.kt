@@ -1,12 +1,15 @@
 package com.listen.data
 
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.MediaScannerConnection
 import android.net.Uri
+import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.Process
+import android.provider.MediaStore
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
@@ -87,6 +90,28 @@ internal class MediaFiles(private val context: Context) {
                 MediaScannerConnection.scanFile(context, arrayOf(path), arrayOf(mime)) { _, _ -> if (cont.isActive) cont.resume(Unit) }
             }
         }
+    }
+
+    /**
+     * Renames within the folder and keeps the _ID. API 29+ has MediaStore move the file. Below that
+     * the file is moved directly and the row's path rewritten, because a scan alone would index the
+     * new path as a new row and drop the old id's playlist entries.
+     */
+    @Suppress("DEPRECATION")
+    suspend fun rename(uri: Uri, dataPath: String?, mime: String?, name: String): Boolean {
+        val values = ContentValues().apply { put(MediaStore.MediaColumns.DISPLAY_NAME, name) }
+        if (Build.VERSION.SDK_INT >= 29) return resolver.update(uri, values, null, null) > 0
+        val from = File(dataPath ?: return false)
+        val to = File(from.parentFile, name)
+        // File.renameTo replaces an existing target.
+        if (to.exists() || !from.renameTo(to)) return false
+        values.put(MediaStore.MediaColumns.DATA, to.path)
+        if (runCatching { resolver.update(uri, values, null, null) > 0 }.getOrDefault(false)) {
+            scan(to.path, mime)
+            return true
+        }
+        to.renameTo(from)
+        return false
     }
 
     private fun open(uri: Uri): InputStream = resolver.openInputStream(uri) ?: throw FileNotFoundException(uri.toString())
