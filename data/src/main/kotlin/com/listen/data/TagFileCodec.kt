@@ -23,6 +23,9 @@ import org.jaudiotagger.tag.id3.AbstractID3v2Frame
 import org.jaudiotagger.tag.id3.framebody.FrameBodyTXXX
 import org.jaudiotagger.tag.images.ArtworkFactory
 import org.jaudiotagger.tag.reference.PictureTypes
+import org.jaudiotagger.tag.mp4.Mp4Tag
+import org.jaudiotagger.tag.mp4.Mp4TagField
+import org.jaudiotagger.tag.mp4.field.Mp4TagCoverField
 import org.jaudiotagger.tag.vorbiscomment.VorbisCommentFieldKey
 import org.jaudiotagger.tag.vorbiscomment.VorbisCommentTag
 import org.jaudiotagger.tag.vorbiscomment.util.Base64Coder
@@ -150,8 +153,36 @@ internal object TagFileCodec {
                 setArtwork(tag, art.value)
             }
         }
+        if (tag is Mp4Tag) dropUnreadableMp4Fields(tag)
         if (audio is MP3File && audio.hasID3v1Tag()) audio.setID3v1Tag(ID3v11Tag(audio.iD3v2Tag))
         audio.commit()
+    }
+
+    /**
+     * JAudioTagger 3.0.1 cannot serialize an MP4 field whose data type it cannot identify,
+     * notably a cover atom with an unrecognized image type. Keep covers whose bytes are a known
+     * image format, drop the unreadable field, so the requested tags can still be written.
+     */
+    private fun dropUnreadableMp4Fields(tag: Mp4Tag) {
+        val broken = tag.getFields().asSequence()
+            .filterIsInstance<Mp4TagField>()
+            .filter { runCatching { it.fieldType == null }.getOrDefault(false) }
+            .toList()
+        if (broken.isEmpty()) return
+        val covers = broken.mapNotNull { field ->
+            val data = (field as? Mp4TagCoverField)?.data ?: return@mapNotNull null
+            data.takeIf(::knownImage)
+        }
+        broken.forEach { runCatching { tag.deleteField(it.id) } }
+        covers.forEach { data -> runCatching { tag.setField(Mp4TagCoverField(data)) } }
+    }
+
+    private fun knownImage(data: ByteArray): Boolean {
+        if (data.size < 4) return false
+        return (data[0] == 0xFF.toByte() && data[1] == 0xD8.toByte()) ||
+            (data[0] == 0x89.toByte() && data[1] == 0x50.toByte()) ||
+            (data[0] == 'G'.code.toByte() && data[1] == 'I'.code.toByte()) ||
+            (data[0] == 'B'.code.toByte() && data[1] == 'M'.code.toByte())
     }
 
     /**

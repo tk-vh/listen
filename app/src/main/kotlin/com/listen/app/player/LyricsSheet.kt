@@ -175,7 +175,7 @@ fun LyricsOverlay(
             if (track != null) {
                 Text(
                     track.title,
-                    style = MaterialTheme.typography.headlineSmall.copy(shadow = LyricShadow),
+                    style = MaterialTheme.typography.titleLarge.copy(shadow = LyricShadow),
                     color = Color.White,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -187,7 +187,7 @@ fun LyricsOverlay(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(16.dp))
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when {
@@ -250,20 +250,6 @@ private fun LyricsBody(lyrics: Lyrics, playback: PlaybackState) {
         } else {
             PlainLyrics(lyrics, Modifier.fillMaxSize())
         }
-        Box(
-            Modifier
-                .align(Alignment.TopCenter)
-                .fillMaxWidth()
-                .height(56.dp)
-                .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.6f), Color.Transparent))),
-        )
-        Box(
-            Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .height(56.dp)
-                .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.6f)))),
-        )
     }
 }
 
@@ -287,8 +273,8 @@ private fun PlainLyrics(lyrics: Lyrics, modifier: Modifier) {
             Text(
                 line.text,
                 style = MaterialTheme.typography.titleMedium.copy(
-                    fontSize = 20.sp,
-                    lineHeight = 32.sp,
+                    fontSize = 18.sp,
+                    lineHeight = 28.sp,
                     shadow = LyricShadow,
                 ),
                 color = Color.White.copy(alpha = 0.88f),
@@ -312,20 +298,20 @@ private fun SyncedLyrics(lyrics: Lyrics, playback: PlaybackState, modifier: Modi
         if (active >= 0) listState.animateScrollToItem((active - 2).coerceAtLeast(0))
     }
     val activeStyle = MaterialTheme.typography.headlineSmall.copy(
-        fontSize = 30.sp,
-        lineHeight = 42.sp,
+        fontSize = 26.sp,
+        lineHeight = 36.sp,
         fontWeight = FontWeight.SemiBold,
         shadow = LyricShadow,
     )
     val otherStyle = MaterialTheme.typography.titleMedium.copy(
-        fontSize = 20.sp,
-        lineHeight = 32.sp,
+        fontSize = 18.sp,
+        lineHeight = 28.sp,
         shadow = LyricShadow.copy(color = LyricShadow.color.copy(alpha = 0.55f)),
     )
     LazyColumn(
         state = listState,
         modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
         contentPadding = PaddingValues(vertical = 28.dp),
     ) {
         itemsIndexed(lyrics.lines) { index, line ->
@@ -334,7 +320,7 @@ private fun SyncedLyrics(lyrics: Lyrics, playback: PlaybackState, modifier: Modi
                 Box(
                     Modifier
                         .width(3.dp)
-                        .height(if (current) 32.dp else 0.dp)
+                        .height(if (current) 28.dp else 0.dp)
                         .clip(RoundedCornerShape(50))
                         .background(if (current) Color.White else Color.Transparent),
                 )
