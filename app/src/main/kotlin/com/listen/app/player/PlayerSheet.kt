@@ -498,7 +498,7 @@ private fun NowPlaying(
     var panel by remember { mutableStateOf<PlayerPanel?>(null) }
     val artBottom = with(LocalDensity.current) { fullArt.bottom.toDp() }
     val topUnderBar = with(LocalDensity.current) { fullArt.top.toDp() } + 12.dp
-    val topPad by animateDpAsState(if (artVisible) artBottom + 28.dp else topUnderBar, tween(320), label = "topPad")
+    val topPad by animateDpAsState(if (artVisible && !lyricsVisible) artBottom + 28.dp else topUnderBar, tween(320), label = "topPad")
 
     CompositionLocalProvider(LocalContentColor provides Color.White) {
         Box(
