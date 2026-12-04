@@ -1,25 +1,19 @@
 package com.listen.app.player
 
 import android.os.SystemClock
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,10 +24,13 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.listen.app.R
 import com.listen.app.ui.LocalAppGraph
@@ -42,15 +39,17 @@ import com.listen.domain.TrackId
 import com.listen.playback.PlaybackState
 import kotlinx.coroutines.delay
 
-/** Lyrics from the file's own tag. Synced lines follow the playhead and scroll into view. */
-@OptIn(ExperimentalMaterial3Api::class)
+private val LyricShadow = Shadow(color = Color.Black.copy(alpha = 0.7f), blurRadius = 8f)
+
+/**
+ * Lyrics painted over the Now Playing aurora. The dark scrim and text shadow keep white text
+ * readable when the artwork palette is bright; the current line is solid white and bold.
+ */
 @Composable
-fun LyricsSheet(
+fun LyricsOverlay(
     trackId: TrackId,
-    title: String,
-    artist: String?,
     playback: PlaybackState,
-    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val graph = LocalAppGraph.current
     var lyrics by remember(trackId) { mutableStateOf<Lyrics?>(null) }
@@ -58,44 +57,43 @@ fun LyricsSheet(
         lyrics = runCatching { graph.tagEditor.lyrics(trackId)?.let(Lyrics::parse) ?: Lyrics.EMPTY }
             .getOrDefault(Lyrics.EMPTY)
     }
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    Box(
+        modifier
+            .fillMaxSize()
+            .clip(RoundedCornerShape(24.dp))
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color.Black.copy(alpha = 0.30f), Color.Black.copy(alpha = 0.64f)),
+                ),
+            ),
     ) {
-        Column(Modifier.fillMaxWidth().fillMaxHeight(0.88f).navigationBarsPadding().padding(horizontal = 24.dp)) {
-            Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(
-                artist ?: stringResource(R.string.unknown_artist),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(20.dp))
-            when (val current = lyrics) {
-                null -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
+        when (val current = lyrics) {
+            null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = Color.White)
+            }
+            else -> if (current.lines.isEmpty()) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(
+                        stringResource(R.string.no_lyrics),
+                        style = MaterialTheme.typography.bodyLarge.copy(shadow = LyricShadow),
+                        color = Color.White.copy(alpha = 0.8f),
+                        textAlign = TextAlign.Center,
+                    )
                 }
-                else -> if (current.lines.isEmpty()) {
-                    Box(Modifier.fillMaxWidth().weight(1f).padding(32.dp), contentAlignment = Alignment.Center) {
+            } else if (current.synced) {
+                SyncedLyrics(current, playback, Modifier.fillMaxSize())
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+                ) {
+                    itemsIndexed(current.lines) { _, line ->
                         Text(
-                            stringResource(R.string.no_lyrics),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
+                            line.text,
+                            style = MaterialTheme.typography.bodyLarge.copy(shadow = LyricShadow),
+                            color = Color.White.copy(alpha = 0.84f),
                         )
-                    }
-                } else if (current.synced) {
-                    SyncedLyrics(current, playback, Modifier.weight(1f))
-                } else {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxWidth().weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        contentPadding = PaddingValues(bottom = 32.dp),
-                    ) {
-                        itemsIndexed(current.lines) { _, line ->
-                            Text(line.text, style = MaterialTheme.typography.bodyLarge)
-                        }
                     }
                 }
             }
@@ -115,21 +113,25 @@ private fun SyncedLyrics(lyrics: Lyrics, playback: PlaybackState, modifier: Modi
     val active = lyrics.activeIndex(position)
     val listState = rememberLazyListState()
     LaunchedEffect(active) {
-        if (active >= 0) listState.animateScrollToItem((active - 3).coerceAtLeast(0))
+        if (active >= 0) listState.animateScrollToItem((active - 2).coerceAtLeast(0))
     }
     LazyColumn(
         state = listState,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(14.dp),
-        contentPadding = PaddingValues(vertical = 8.dp),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
     ) {
         itemsIndexed(lyrics.lines) { index, line ->
             val current = index == active
             Text(
                 line.text,
-                style = if (current) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge,
-                color = if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                fontWeight = if (current) FontWeight.SemiBold else null,
+                style = if (current) {
+                    MaterialTheme.typography.titleMedium.copy(shadow = LyricShadow)
+                } else {
+                    MaterialTheme.typography.bodyLarge.copy(shadow = LyricShadow)
+                },
+                color = if (current) Color.White else Color.White.copy(alpha = 0.62f),
+                fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal,
                 modifier = Modifier.fillMaxWidth(),
             )
         }

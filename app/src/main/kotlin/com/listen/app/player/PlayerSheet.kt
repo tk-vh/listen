@@ -146,6 +146,9 @@ class PlayerSheetState(initial: Float) {
     /** Whether the aurora keeps animating. Pausing freezes the shader and stops spectrum capture. */
     var animationPlaying by mutableStateOf(true)
         private set
+    /** Lyrics painted over the aurora in place of the cover. */
+    var lyricsVisible by mutableStateOf(false)
+        private set
     internal var travelPx = 1f
 
     fun toggleArt() {
@@ -154,6 +157,10 @@ class PlayerSheetState(initial: Float) {
 
     fun toggleAnimation() {
         animationPlaying = !animationPlaying
+    }
+
+    fun toggleLyrics() {
+        lyricsVisible = !lyricsVisible
     }
 
     internal val draggable = DraggableState { delta -> fraction = (fraction - delta / travelPx).coerceIn(0f, 1f) }
@@ -186,12 +193,13 @@ class PlayerSheetState(initial: Float) {
 
     companion object {
         val Saver = Saver<PlayerSheetState, Any>(
-            save = { booleanArrayOf(it.isExpanded, it.artVisible, it.animationPlaying) },
+            save = { booleanArrayOf(it.isExpanded, it.artVisible, it.animationPlaying, it.lyricsVisible) },
             restore = { saved ->
                 when (saved) {
                     is BooleanArray -> PlayerSheetState(if (saved[0]) 1f else 0f).apply {
                         artVisible = saved.getOrElse(1) { true }
                         animationPlaying = saved.getOrElse(2) { true }
+                        lyricsVisible = saved.getOrElse(3) { false }
                     }
                     is Boolean -> PlayerSheetState(if (saved) 1f else 0f)
                     else -> PlayerSheetState(0f)
@@ -248,7 +256,7 @@ private fun Modifier.verticalSwipe(
     )
 }
 
-private enum class PlayerPanel { Queue, Lyrics, Sleep }
+private enum class PlayerPanel { Queue, Sleep }
 
 @Composable
 fun PlayerSheet(
@@ -284,7 +292,7 @@ fun PlayerSheet(
     val artSwipe = rememberSkipSwipe(onNext = player::next, onPrevious = player::previous)
     val showFull by remember { derivedStateOf { sheet.fraction > 0f } }
     val showMini by remember { derivedStateOf { sheet.fraction < 1f } }
-    val artShown = !sheet.isExpanded || sheet.artVisible
+    val artShown = !sheet.isExpanded || (sheet.artVisible && !sheet.lyricsVisible)
     val artAlpha by animateFloatAsState(if (artShown) 1f else 0f, tween(280), label = "artAlpha")
     val miniColor = lerp(MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.colorScheme.primary, 0.12f)
     val accent = MaterialTheme.colorScheme.primary
@@ -336,8 +344,10 @@ fun PlayerSheet(
                         expanded = sheet.isExpanded,
                         artVisible = sheet.artVisible,
                         animationPlaying = sheet.animationPlaying,
+                        lyricsVisible = sheet.lyricsVisible,
                         onToggleArt = { sheet.toggleArt() },
                         onToggleAnimation = { sheet.toggleAnimation() },
+                        onToggleLyrics = { sheet.toggleLyrics() },
                         onCollapse = { scope.launch { sheet.collapse() } },
                         onOpenArtist = onOpenArtist,
                         onEditTags = onEditTags,
@@ -474,8 +484,10 @@ private fun NowPlaying(
     expanded: Boolean,
     artVisible: Boolean,
     animationPlaying: Boolean,
+    lyricsVisible: Boolean,
     onToggleArt: () -> Unit,
     onToggleAnimation: () -> Unit,
+    onToggleLyrics: () -> Unit,
     onCollapse: () -> Unit,
     onOpenArtist: (ArtistName) -> Unit,
     onEditTags: (TrackId) -> Unit,
@@ -530,7 +542,11 @@ private fun NowPlaying(
                 TitleBlock(row, graph.playlists.favorites.collectAsStateWithLifecycle().value.contains(row.track.id), onOpenArtist) { favorite ->
                     graph.appScope.launch { graph.playlists.setFavorite(listOf(row.track.id), favorite) }
                 }
-                Spacer(Modifier.weight(1f))
+                if (lyricsVisible) {
+                    LyricsOverlay(row.track.id, state, Modifier.weight(1f).fillMaxWidth().padding(top = 12.dp))
+                } else {
+                    Spacer(Modifier.weight(1f))
+                }
                 ElasticScrubber(state.progress, state.isPlaying, onSeek = player::seekTo)
                 Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -566,8 +582,12 @@ private fun NowPlaying(
                             modifier = Modifier.weight(1f, fill = false),
                         )
                     }
-                    IconButton(onClick = { panel = PlayerPanel.Lyrics }) {
-                        Icon(Icons.Rounded.Lyrics, contentDescription = stringResource(R.string.lyrics), tint = Color.White)
+                    IconButton(onClick = onToggleLyrics) {
+                        Icon(
+                            Icons.Rounded.Lyrics,
+                            contentDescription = stringResource(R.string.lyrics),
+                            tint = if (lyricsVisible) MaterialTheme.colorScheme.primary else Color.White,
+                        )
                     }
                     TextButton(onClick = { onEditTags(row.track.id) }) {
                         Icon(Icons.Rounded.Edit, contentDescription = null, tint = Color.White)
@@ -581,7 +601,6 @@ private fun NowPlaying(
 
     when (panel) {
         PlayerPanel.Queue -> QueueSheet(state, player) { panel = null }
-        PlayerPanel.Lyrics -> LyricsSheet(row.track.id, row.track.title, row.track.artist, state) { panel = null }
         PlayerPanel.Sleep -> SleepTimerSheet(state.sleep, player) { panel = null }
         null -> Unit
     }
