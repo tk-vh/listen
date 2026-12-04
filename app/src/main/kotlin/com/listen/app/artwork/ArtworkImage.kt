@@ -9,8 +9,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,9 +35,15 @@ fun ArtworkImage(
     shape: Shape = RoundedCornerShape(10.dp),
 ) {
     val repository = LocalAppGraph.current.artwork
-    val bitmap by produceState<ImageBitmap?>(art?.let { repository.peek(it, size)?.asImageBitmap() }, art, size) {
-        if (art != null && value == null) value = repository.bitmap(art, size)?.asImageBitmap()
+    // Keyed by art: a new track must start from its own cache entry. A remembered state without
+    // keys would keep the previous track's bitmap, and the load only running for a null value
+    // would then never replace it.
+    val state = remember(art, size) { mutableStateOf(art?.let { repository.peek(it, size) }?.asImageBitmap()) }
+    LaunchedEffect(art, size) {
+        val key = art ?: return@LaunchedEffect
+        if (state.value == null) state.value = repository.bitmap(key, size)?.asImageBitmap()
     }
+    val bitmap = state.value
     val fallback = remember(art?.track) {
         art?.track?.let(ArtPalette::fallback)?.let { Brush.linearGradient(listOf(it.primary, it.deep)) }
             ?: Brush.linearGradient(listOf(Color.Gray, Color.DarkGray))
