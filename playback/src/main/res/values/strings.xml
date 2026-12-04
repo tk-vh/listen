@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notification_cycle_mode">Cycle play mode</string>
+    <string name="notification_add_favorite">Add to favorites</string>
+    <string name="notification_remove_favorite">Remove from favorites</string>
+</resources>

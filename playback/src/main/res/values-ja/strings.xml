@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notification_cycle_mode">再生モードを切り替え</string>
+    <string name="notification_add_favorite">お気に入りに追加</string>
+    <string name="notification_remove_favorite">お気に入りから削除</string>
+</resources>

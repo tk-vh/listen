@@ -258,10 +258,12 @@ class PlaybackService : MediaSessionService() {
         }
         session.setMediaButtonPreferences(listOf(
             CommandButton.Builder(modeIcon).setSessionCommand(Action.CycleMode.sessionCommand)
-                .setDisplayName("Cycle play mode").setSlots(CommandButton.SLOT_BACK_SECONDARY).build(),
+                .setDisplayName(getString(R.string.notification_cycle_mode)).setSlots(CommandButton.SLOT_BACK_SECONDARY).build(),
             CommandButton.Builder(if (favorite == true) CommandButton.ICON_HEART_FILLED else CommandButton.ICON_HEART_UNFILLED)
                 .setSessionCommand(Action.Favorite.sessionCommand).setEnabled(favorite != null)
-                .setDisplayName(if (favorite == true) "Remove from favorites" else "Add to favorites")
+                .setDisplayName(
+                    getString(if (favorite == true) R.string.notification_remove_favorite else R.string.notification_add_favorite),
+                )
                 .setSlots(CommandButton.SLOT_FORWARD_SECONDARY).build(),
         ))
         publishedButtons = buttons

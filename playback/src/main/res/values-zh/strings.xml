@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notification_cycle_mode">切换播放模式</string>
+    <string name="notification_add_favorite">添加到我喜欢</string>
+    <string name="notification_remove_favorite">从我喜欢移除</string>
+</resources>
