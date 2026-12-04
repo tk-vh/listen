@@ -19,6 +19,8 @@ import org.jaudiotagger.tag.TagOptionSingleton
 import org.jaudiotagger.tag.flac.FlacTag
 import org.jaudiotagger.tag.id3.ID3v11Tag
 import org.jaudiotagger.tag.id3.ID3v23Tag
+import org.jaudiotagger.tag.id3.AbstractID3v2Frame
+import org.jaudiotagger.tag.id3.framebody.FrameBodyTXXX
 import org.jaudiotagger.tag.images.ArtworkFactory
 import org.jaudiotagger.tag.reference.PictureTypes
 import org.jaudiotagger.tag.vorbiscomment.VorbisCommentFieldKey
@@ -107,6 +109,25 @@ internal object TagFileCodec {
             text = TextField.entries.associateWith { field -> tag?.let { readField(it, keys(field)) } },
             artwork = tag?.let { runCatching { it.firstArtwork?.binaryData?.takeIf { bytes -> bytes.isNotEmpty() } }.getOrNull() },
         )
+    }
+
+    private val LYRICS_TXXX = setOf("USLT", "LYRICS", "UNSYNCEDLYRICS", "UNSYNCED LYRICS")
+
+    /**
+     * Standard LYRICS first, then the TXXX frame some taggers use for the same text. ffmpeg writes
+     * lyrics as TXXX with the description "USLT", which FieldKey.LYRICS does not find.
+     */
+    fun readLyrics(file: File, format: AudioFormat): String? {
+        val tag = open(file, format).tag ?: return null
+        tag.firstValue(FieldKey.LYRICS)?.let { return it }
+        val frames = runCatching { tag.getFields("TXXX") }.getOrDefault(emptyList())
+        for (field in frames) {
+            val body = (field as? AbstractID3v2Frame)?.body as? FrameBodyTXXX ?: continue
+            if (body.description?.trim()?.uppercase() in LYRICS_TXXX) {
+                body.text?.trim()?.takeIf { it.isNotEmpty() }?.let { return it }
+            }
+        }
+        return null
     }
 
     /** Edits [file] in place. Fields the patch keeps are not touched. */

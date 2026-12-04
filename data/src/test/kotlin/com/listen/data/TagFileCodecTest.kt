@@ -16,6 +16,11 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
+import org.jaudiotagger.audio.AudioFileIO
+import org.jaudiotagger.audio.mp3.MP3File
+import org.jaudiotagger.tag.id3.ID3v23Frame
+import org.jaudiotagger.tag.id3.ID3v23Tag
+import org.jaudiotagger.tag.id3.framebody.FrameBodyTXXX
 import java.io.File
 
 @RunWith(Parameterized::class)
@@ -72,6 +77,27 @@ class TagFileCodecTest(private val name: String) {
         assertEquals(listOf(2, 12), values.text[TextField.TrackNumber]?.split('/')?.map { it.toInt() })
         assertEquals("Thom Yorke", values.text[TextField.Composer])
         assertEquals("line one\nline two", values.text[TextField.Comment])
+    }
+
+    @Test
+    fun txxxLyricsAreReadAsFallback() {
+        if (name != "mp3") return
+        val file = fixture()
+        val audio = AudioFileIO.readAs(file, "mp3") as MP3File
+        val tag = ID3v23Tag()
+        audio.setID3v2Tag(tag)
+        tag.addField(
+            ID3v23Frame("TXXX").apply {
+                setBody(
+                    FrameBodyTXXX().apply {
+                        description = "USLT"
+                        text = "[00:01]txxx line"
+                    },
+                )
+            },
+        )
+        audio.commit()
+        assertEquals("[00:01]txxx line", TagFileCodec.readLyrics(file, AudioFormat.Mp3))
     }
 
     @Test

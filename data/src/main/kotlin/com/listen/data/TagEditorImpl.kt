@@ -85,7 +85,9 @@ internal class TagEditorImpl(
 
     override suspend fun lyrics(trackId: TrackId): String? = withContext(Dispatchers.IO) {
         try {
-            scanner.queryOne(trackId.raw)?.let { readTags(it).text[TextField.Lyrics] }
+            scanner.queryOne(trackId.raw)?.let { media ->
+                withTagFile(media) { file, format -> TagFileCodec.readLyrics(file, format) }
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -224,19 +226,21 @@ internal class TagEditorImpl(
         return if (restored == edited) null else failure
     }
 
-    private fun readTags(media: MediaRow): TagValues {
+    private fun <T> withTagFile(media: MediaRow, block: (File, AudioFormat) -> T): T {
         val format = media.entity.format
         val direct = media.dataPath?.let(::File)?.takeIf { it.canRead() }
-        if (direct != null) return TagFileCodec.read(direct, format)
+        if (direct != null) return block(direct, format)
         staging.mkdirs()
         val copy = File.createTempFile("${media.entity.id}$READ_COPY", ".${TagFileCodec.extension(format)}", staging)
         return try {
             files.copyToFile(trackUri(media.entity.id), copy)
-            TagFileCodec.read(copy, format)
+            block(copy, format)
         } finally {
             copy.delete()
         }
     }
+
+    private fun readTags(media: MediaRow): TagValues = withTagFile(media) { file, format -> TagFileCodec.read(file, format) }
 
     private fun volumeFreeBytes(media: MediaRow): Long? =
         media.dataPath?.let { File(it).parentFile }?.takeIf { it.exists() }?.usableSpace
