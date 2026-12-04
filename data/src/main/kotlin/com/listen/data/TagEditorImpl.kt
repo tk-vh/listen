@@ -118,7 +118,7 @@ internal class TagEditorImpl(
                 writable = media != null && writable(media),
                 size = media?.entity?.size ?: 0,
             )
-            val reference = expected[id] ?: this.tracks.get(id.raw)?.dateModifiedSec
+            val reference = expected[id] ?: media?.entity?.dateModifiedSec
             val failure = Preflight.check(state, reference, staging.usableSpace, artworkBytes)
             if (failure != null) failed[id] = failure else targets += Target(id, media!!)
         }

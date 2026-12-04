@@ -52,16 +52,19 @@ import androidx.compose.ui.unit.sp
 import com.listen.app.R
 import com.listen.app.lyrics.ChineseText
 import com.listen.app.lyrics.Lrclib
+import com.listen.app.tags.describe
 import com.listen.app.ui.LocalActions
 import com.listen.app.ui.LocalAppGraph
 import com.listen.data.ConsentRequest
 import com.listen.data.SaveOutcome
 import com.listen.domain.Edit
 import com.listen.domain.Lyrics
+import com.listen.domain.TagFailure
 import com.listen.domain.TagPatch
 import com.listen.domain.TextField
 import com.listen.domain.TrackId
 import com.listen.playback.PlaybackState
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -86,31 +89,36 @@ fun LyricsOverlay(
     var lyrics by remember(trackId) { mutableStateOf<Lyrics?>(null) }
     var searching by remember(trackId) { mutableStateOf(false) }
     var message by remember(trackId) { mutableStateOf<String?>(null) }
+    var failure by remember(trackId) { mutableStateOf<TagFailure?>(null) }
     var pendingText by remember(trackId) { mutableStateOf<String?>(null) }
     var pendingConsent by remember(trackId) { mutableStateOf<ConsentRequest?>(null) }
     var grants by remember { mutableIntStateOf(0) }
 
     suspend fun write(text: String) {
         pendingText = text
-        val outcome = runCatching {
+        failure = null
+        message = null
+        val outcome = try {
             graph.tagEditor.save(listOf(trackId), TagPatch(mapOf(TextField.Lyrics to Edit.Set(text))))
-        }.getOrNull()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            pendingText = null
+            failure = TagFailure.Io(e.message ?: e.javaClass.simpleName)
+            return
+        }
         when (outcome) {
             is SaveOutcome.NeedsConsent -> pendingConsent = outcome.request
             is SaveOutcome.Done -> {
                 pendingText = null
-                lyrics = Lyrics.parse(text)
                 if (outcome.failed.isEmpty()) {
+                    lyrics = Lyrics.parse(text)
                     graph.player.reload()
                     actions.notify(context.getString(R.string.lyrics_saved))
                 } else {
+                    failure = outcome.failed[trackId] ?: TagFailure.Io("write failed")
                     actions.notify(context.getString(R.string.lyrics_save_failed))
                 }
-            }
-            null -> {
-                pendingText = null
-                lyrics = Lyrics.parse(text)
-                actions.notify(context.getString(R.string.lyrics_save_failed))
             }
         }
     }
@@ -137,12 +145,14 @@ fun LyricsOverlay(
             graph.tagEditor.lyrics(trackId)?.let { Lyrics.parse(ChineseText.simplified(it)) } ?: Lyrics.EMPTY
         }.getOrDefault(Lyrics.EMPTY)
         message = null
+        failure = null
     }
 
     suspend fun search() {
         val current = track ?: return
         searching = true
         message = null
+        failure = null
         val found = Lrclib.find(current.title, current.artist, current.durationMs)
         searching = false
         if (found == null) {
@@ -204,6 +214,15 @@ fun LyricsOverlay(
                                 it,
                                 style = MaterialTheme.typography.bodySmall.copy(shadow = LyricShadow),
                                 color = Color.White.copy(alpha = 0.68f),
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                        failure?.let {
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                it.describe(),
+                                style = MaterialTheme.typography.bodySmall.copy(shadow = LyricShadow),
+                                color = Color.White.copy(alpha = 0.72f),
                                 textAlign = TextAlign.Center,
                             )
                         }
