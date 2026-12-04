@@ -36,6 +36,13 @@
     <string name="playlists">Playlists</string>
     <string name="settings">Settings</string>
 
+    <!-- Language -->
+    <string name="language_title">Language</string>
+    <string name="language_system">Follow system</string>
+    <string name="language_english">English</string>
+    <string name="language_chinese">简体中文</string>
+    <string name="language_japanese">日本語</string>
+
     <!-- Library access -->
     <string name="access_title">Let Listen find your music</string>
     <string name="access_body">Listen plays the audio files on this device. It needs permission to read them; nothing leaves your phone.</string>
@@ -131,6 +138,10 @@
     <string name="queue_position">%1$d of %2$d</string>
     <string name="hide_cover">Hide cover</string>
     <string name="show_cover">Show cover</string>
+    <string name="pause_visualizer">Pause visualizer</string>
+    <string name="resume_visualizer">Resume visualizer</string>
+    <string name="lyrics">Lyrics</string>
+    <string name="no_lyrics">No lyrics in this file</string>
     <string name="next_track">Next: %1$s</string>
     <string name="queue">Queue</string>
     <string name="add_to_favorites">Add to favorites</string>

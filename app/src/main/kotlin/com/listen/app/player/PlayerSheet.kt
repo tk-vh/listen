@@ -48,6 +48,9 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.Lyrics
+import androidx.compose.material.icons.rounded.MotionPhotosOn
+import androidx.compose.material.icons.rounded.MotionPhotosPaused
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Repeat
@@ -140,10 +143,17 @@ class PlayerSheetState(initial: Float) {
     /** Full-screen cover visibility. Swipe up on Now Playing toggles it so the aurora shows. */
     var artVisible by mutableStateOf(true)
         private set
+    /** Whether the aurora keeps animating. Pausing freezes the shader and stops spectrum capture. */
+    var animationPlaying by mutableStateOf(true)
+        private set
     internal var travelPx = 1f
 
     fun toggleArt() {
         artVisible = !artVisible
+    }
+
+    fun toggleAnimation() {
+        animationPlaying = !animationPlaying
     }
 
     internal val draggable = DraggableState { delta -> fraction = (fraction - delta / travelPx).coerceIn(0f, 1f) }
@@ -176,10 +186,13 @@ class PlayerSheetState(initial: Float) {
 
     companion object {
         val Saver = Saver<PlayerSheetState, Any>(
-            save = { booleanArrayOf(it.isExpanded, it.artVisible) },
+            save = { booleanArrayOf(it.isExpanded, it.artVisible, it.animationPlaying) },
             restore = { saved ->
                 when (saved) {
-                    is BooleanArray -> PlayerSheetState(if (saved[0]) 1f else 0f).apply { artVisible = saved[1] }
+                    is BooleanArray -> PlayerSheetState(if (saved[0]) 1f else 0f).apply {
+                        artVisible = saved.getOrElse(1) { true }
+                        animationPlaying = saved.getOrElse(2) { true }
+                    }
                     is Boolean -> PlayerSheetState(if (saved) 1f else 0f)
                     else -> PlayerSheetState(0f)
                 }
@@ -235,7 +248,7 @@ private fun Modifier.verticalSwipe(
     )
 }
 
-private enum class PlayerPanel { Queue, Sleep }
+private enum class PlayerPanel { Queue, Lyrics, Sleep }
 
 @Composable
 fun PlayerSheet(
@@ -314,7 +327,7 @@ fun PlayerSheet(
         ) {
             if (showFull) {
                 Box(Modifier.pinned(window, geometry.full).graphicsLayer { alpha = ((sheet.fraction - 0.1f) / 0.5f).coerceIn(0f, 1f) }) {
-                    NowPlayingBackdrop(playback, palette, geometry.fullArt.center)
+                    NowPlayingBackdrop(playback, palette, geometry.fullArt.center, running = sheet.animationPlaying)
                     NowPlaying(
                         playback = playback,
                         row = current,
@@ -322,7 +335,9 @@ fun PlayerSheet(
                         player = player,
                         expanded = sheet.isExpanded,
                         artVisible = sheet.artVisible,
+                        animationPlaying = sheet.animationPlaying,
                         onToggleArt = { sheet.toggleArt() },
+                        onToggleAnimation = { sheet.toggleAnimation() },
                         onCollapse = { scope.launch { sheet.collapse() } },
                         onOpenArtist = onOpenArtist,
                         onEditTags = onEditTags,
@@ -458,7 +473,9 @@ private fun NowPlaying(
     player: Player,
     expanded: Boolean,
     artVisible: Boolean,
+    animationPlaying: Boolean,
     onToggleArt: () -> Unit,
+    onToggleAnimation: () -> Unit,
     onCollapse: () -> Unit,
     onOpenArtist: (ArtistName) -> Unit,
     onEditTags: (TrackId) -> Unit,
@@ -480,11 +497,19 @@ private fun NowPlaying(
         ) {
             Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onCollapse) { Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = stringResource(R.string.collapse), modifier = Modifier.size(32.dp)) }
+                Spacer(Modifier.size(48.dp))
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(stringResource(R.string.now_playing_label), style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.7f))
                     Text(
                         stringResource(R.string.queue_position, state.currentIndex + 1, state.queue.size),
                         style = MaterialTheme.typography.labelLarge.tabular(),
+                    )
+                }
+                IconButton(onClick = onToggleAnimation) {
+                    Icon(
+                        if (animationPlaying) Icons.Rounded.MotionPhotosOn else Icons.Rounded.MotionPhotosPaused,
+                        contentDescription = stringResource(if (animationPlaying) R.string.pause_visualizer else R.string.resume_visualizer),
+                        modifier = Modifier.size(22.dp),
                     )
                 }
                 IconButton(onClick = onToggleArt) {
@@ -541,6 +566,9 @@ private fun NowPlaying(
                             modifier = Modifier.weight(1f, fill = false),
                         )
                     }
+                    IconButton(onClick = { panel = PlayerPanel.Lyrics }) {
+                        Icon(Icons.Rounded.Lyrics, contentDescription = stringResource(R.string.lyrics), tint = Color.White)
+                    }
                     TextButton(onClick = { onEditTags(row.track.id) }) {
                         Icon(Icons.Rounded.Edit, contentDescription = null, tint = Color.White)
                         Spacer(Modifier.size(8.dp))
@@ -553,6 +581,7 @@ private fun NowPlaying(
 
     when (panel) {
         PlayerPanel.Queue -> QueueSheet(state, player) { panel = null }
+        PlayerPanel.Lyrics -> LyricsSheet(row.track.id, row.track.title, row.track.artist, state) { panel = null }
         PlayerPanel.Sleep -> SleepTimerSheet(state.sleep, player) { panel = null }
         null -> Unit
     }

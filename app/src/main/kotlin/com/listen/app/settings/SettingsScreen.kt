@@ -28,6 +28,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -57,6 +58,8 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.listen.app.BuildConfig
 import com.listen.app.R
@@ -109,8 +112,49 @@ fun SettingsScreen(onOpenBlacklist: () -> Unit) {
         }
     }
 
+    val currentLanguage = AppCompatDelegate.getApplicationLocales().get(0)?.language
+    fun chooseLanguage(tag: String?) {
+        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+        AppCompatDelegate.setApplicationLocales(
+            if (tag == null) LocaleListCompat.getEmptyLocaleList() else LocaleListCompat.forLanguageTags(tag),
+        )
+    }
+
     LazyColumn(contentPadding = PaddingValues(bottom = LocalContentBottom.current)) {
         item(key = "header") { ScreenHeader(stringResource(R.string.settings)) }
+        item(key = "languageTitle") { SectionTitle(stringResource(R.string.language_title)) }
+        item(key = "language") {
+            LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                item {
+                    FilterChip(
+                        selected = currentLanguage == null,
+                        onClick = { chooseLanguage(null) },
+                        label = { Text(stringResource(R.string.language_system)) },
+                    )
+                }
+                item {
+                    FilterChip(
+                        selected = currentLanguage == "en",
+                        onClick = { chooseLanguage("en") },
+                        label = { Text(stringResource(R.string.language_english)) },
+                    )
+                }
+                item {
+                    FilterChip(
+                        selected = currentLanguage == "zh",
+                        onClick = { chooseLanguage("zh-CN") },
+                        label = { Text(stringResource(R.string.language_chinese)) },
+                    )
+                }
+                item {
+                    FilterChip(
+                        selected = currentLanguage == "ja",
+                        onClick = { chooseLanguage("ja") },
+                        label = { Text(stringResource(R.string.language_japanese)) },
+                    )
+                }
+            }
+        }
         item(key = "themeTitle") { SectionTitle(stringResource(R.string.theme_studio)) }
         item(key = "schemes") {
             LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {

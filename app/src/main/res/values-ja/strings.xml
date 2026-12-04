@@ -32,6 +32,13 @@
     <string name="playlists">プレイリスト</string>
     <string name="settings">設定</string>
 
+    <!-- Language -->
+    <string name="language_title">言語</string>
+    <string name="language_system">システムに従う</string>
+    <string name="language_english">English</string>
+    <string name="language_chinese">简体中文</string>
+    <string name="language_japanese">日本語</string>
+
     <!-- Library access -->
     <string name="access_title">Listen で音楽を見つけましょう</string>
     <string name="access_body">Listen はこのデバイス上の音声ファイルを再生します。ファイルを読み取るには許可が必要です。データがスマートフォンの外に送信されることはありません。</string>
@@ -128,6 +135,10 @@
     <string name="queue_position">%1$d / %2$d</string>
     <string name="hide_cover">カバーを非表示</string>
     <string name="show_cover">カバーを表示</string>
+    <string name="pause_visualizer">ビジュアルを一時停止</string>
+    <string name="resume_visualizer">ビジュアルを再開</string>
+    <string name="lyrics">歌詞</string>
+    <string name="no_lyrics">このファイルに歌詞はありません</string>
     <string name="next_track">次：%1$s</string>
     <string name="queue">キュー</string>
     <string name="add_to_favorites">お気に入りに追加</string>

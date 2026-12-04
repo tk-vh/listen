@@ -44,15 +44,16 @@ fun NowPlayingBackdrop(
     playback: State<PlaybackState>,
     palette: ArtPalette,
     focus: Offset,
+    running: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val spectrum = LocalAppGraph.current.spectrum
-    DisposableEffect(spectrum) {
-        val lease = spectrum.activate()
-        onDispose { lease.close() }
+    DisposableEffect(spectrum, running) {
+        val lease = if (running) spectrum.activate() else null
+        onDispose { lease?.close() }
     }
     val engine = remember(spectrum) { SpectrumEngine(spectrum) }
-    val clock = rememberFrameClock(running = true)
+    val clock = rememberFrameClock(running = running)
     val colors = PaletteColors(
         primary = animateColorAsState(palette.primary, tween(900), label = "primary"),
         secondary = animateColorAsState(palette.secondary, tween(900), label = "secondary"),
