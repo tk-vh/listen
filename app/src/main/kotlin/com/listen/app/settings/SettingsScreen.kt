@@ -1,0 +1,237 @@
+package com.listen.app.settings
+
+import android.os.Build
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.listen.app.theme.ThemeCatalog
+import com.listen.app.theme.tabular
+import com.listen.app.ui.LocalActions
+import com.listen.app.ui.LocalAppGraph
+import com.listen.app.ui.LocalContentBottom
+import com.listen.app.ui.ScreenHeader
+import com.listen.app.ui.formatTotal
+import com.listen.app.ui.rescanMessage
+import com.listen.app.ui.songCount
+import com.listen.domain.Brightness
+import com.listen.domain.ThemeChoice
+import kotlinx.coroutines.launch
+
+private fun Brightness.label() = when (this) {
+    Brightness.System -> "Auto"
+    Brightness.Light -> "Light"
+    Brightness.Dark -> "Dark"
+    Brightness.Obsidian -> "AMOLED"
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SettingsScreen(onOpenBlacklist: () -> Unit) {
+    val graph = LocalAppGraph.current
+    val actions = LocalActions.current
+    val haptics = LocalHapticFeedback.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val stored by graph.settings.theme.collectAsStateWithLifecycle()
+    val choice = stored ?: ThemeChoice()
+    val snapshot by graph.library.snapshot.collectAsStateWithLifecycle()
+    var scanning by remember { mutableStateOf(false) }
+    val resolved = choice.resolve(Build.VERSION.SDK_INT, isSystemInDarkTheme())
+    val stats = remember(snapshot) {
+        Triple(snapshot.visible.sumOf { it.durationMs }, snapshot.artists.size, snapshot.visible.mapTo(HashSet()) { it.path.folder }.size)
+    }
+
+    fun choose(next: ThemeChoice) {
+        if (next == choice) return
+        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+        actions.launch {
+            settings.setTheme(next)
+            null
+        }
+    }
+
+    LazyColumn(contentPadding = PaddingValues(bottom = LocalContentBottom.current)) {
+        item(key = "header") { ScreenHeader("Settings") }
+        item(key = "themeTitle") { SectionTitle("Theme studio") }
+        item(key = "schemes") {
+            LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                items(ThemeChoice.available(Build.VERSION.SDK_INT)) { id ->
+                    val preview = remember(id, resolved.dark, resolved.trueBlack) { ThemeCatalog.colorScheme(resolved.copy(scheme = id), context) }
+                    SchemeSwatch(ThemeCatalog.label(id), preview, selected = resolved.scheme == id) { choose(choice.copy(scheme = id)) }
+                }
+            }
+        }
+        item(key = "brightness") {
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+                Brightness.entries.forEachIndexed { index, brightness ->
+                    SegmentedButton(
+                        selected = choice.brightness == brightness,
+                        onClick = { choose(choice.copy(brightness = brightness)) },
+                        shape = SegmentedButtonDefaults.itemShape(index, Brightness.entries.size),
+                        label = { Text(brightness.label(), maxLines = 1) },
+                    )
+                }
+            }
+        }
+        item(key = "libraryTitle") { SectionTitle("Library") }
+        item(key = "stats") {
+            Card(
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+            ) {
+                Row(Modifier.fillMaxWidth().padding(vertical = 18.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    Stat(snapshot.visible.size.toString(), "Songs")
+                    Stat(stats.second.toString(), "Artists")
+                    Stat(stats.third.toString(), "Folders")
+                    Stat(formatTotal(stats.first), "Playtime")
+                }
+            }
+        }
+        item(key = "rescan") {
+            ListItem(
+                headlineContent = { Text("Rescan library") },
+                supportingContent = { Text("Find new, changed and removed audio files") },
+                leadingContent = { Icon(Icons.Rounded.Refresh, contentDescription = null) },
+                trailingContent = { if (scanning) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp) },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                modifier = Modifier.clickable(enabled = !scanning) {
+                    scope.launch {
+                        scanning = true
+                        actions.attempt { library.rescan() }?.let { actions.notify(rescanMessage(it)) }
+                        scanning = false
+                    }
+                },
+            )
+        }
+        item(key = "blacklist") {
+            ListItem(
+                headlineContent = { Text("Blacklist") },
+                supportingContent = {
+                    Text(
+                        "${snapshot.rules.size} ${if (snapshot.rules.size == 1) "rule" else "rules"} · ${songCount(snapshot.hidden.size)} hidden",
+                        style = MaterialTheme.typography.bodyMedium.tabular(),
+                    )
+                },
+                leadingContent = { Icon(Icons.Rounded.Block, contentDescription = null) },
+                trailingContent = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null) },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                modifier = Modifier.clickable(onClick = onOpenBlacklist),
+            )
+        }
+        item(key = "note") {
+            Text(
+                "Listen never deletes audio files. Playlists and the blacklist only change what you see.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 20.dp, top = 20.dp, bottom = 8.dp))
+}
+
+@Composable
+private fun Stat(value: String, label: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, style = MaterialTheme.typography.titleLarge.tabular())
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun SchemeSwatch(label: String, scheme: ColorScheme, selected: Boolean, onClick: () -> Unit) {
+    val emphasis by animateFloatAsState(if (selected) 1f else 0f, label = "swatch")
+    val ring = MaterialTheme.colorScheme.primary
+    Column(
+        Modifier.width(80.dp).clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            Modifier
+                .size(64.dp)
+                .graphicsLayer {
+                    val s = 0.9f + 0.1f * emphasis
+                    scaleX = s
+                    scaleY = s
+                }
+                .drawBehind {
+                    drawCircle(ring.copy(alpha = emphasis), style = Stroke(3.dp.toPx()))
+                    val inset = 6.dp.toPx()
+                    val arc = Size(size.width - inset * 2, size.height - inset * 2)
+                    val topLeft = Offset(inset, inset)
+                    drawCircle(scheme.background, radius = arc.width / 2)
+                    drawArc(scheme.primary, 180f, 180f, useCenter = true, topLeft = topLeft, size = arc)
+                    drawArc(scheme.secondary, 0f, 90f, useCenter = true, topLeft = topLeft, size = arc)
+                    drawArc(scheme.tertiary, 90f, 90f, useCenter = true, topLeft = topLeft, size = arc)
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            if (selected) {
+                Icon(
+                    Icons.Rounded.Check,
+                    contentDescription = "Selected",
+                    tint = scheme.onPrimary,
+                    modifier = Modifier.size(26.dp).clip(CircleShape).graphicsLayer { alpha = emphasis },
+                )
+            }
+        }
+        Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+    }
+}

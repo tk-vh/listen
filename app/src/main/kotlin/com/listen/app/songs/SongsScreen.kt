@@ -1,0 +1,390 @@
+package com.listen.app.songs
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
+import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
+import androidx.compose.material.icons.automirrored.rounded.Sort
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SearchOff
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.listen.app.playlists.AddToPlaylistSheet
+import com.listen.app.theme.tabular
+import com.listen.app.ui.EmptyState
+import com.listen.app.ui.LocalActions
+import com.listen.app.ui.LocalAppGraph
+import com.listen.app.ui.LocalContentBottom
+import com.listen.app.ui.ScreenHeader
+import com.listen.app.ui.SwipeableTrackRow
+import com.listen.app.ui.formatTotal
+import com.listen.app.ui.rescanMessage
+import com.listen.app.ui.songCount
+import com.listen.domain.LibrarySnapshot
+import com.listen.domain.Ordering
+import com.listen.domain.PlayMode
+import com.listen.domain.SectionIndex
+import com.listen.domain.SortKey
+import com.listen.domain.Track
+import com.listen.domain.TrackId
+import com.listen.domain.TrackSort
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+private class SongList(val rows: List<Track>, val sections: SectionIndex)
+
+private fun songList(snapshot: LibrarySnapshot, query: String, sort: TrackSort): SongList {
+    val rows = snapshot.query(query, Ordering.Sorted(sort))
+    return SongList(rows, if (query.isBlank()) SectionIndex.of(rows, sort.key) else SectionIndex.None)
+}
+
+fun sortLabel(key: SortKey) = when (key) {
+    SortKey.Title -> "Title"
+    SortKey.Artist -> "Artist"
+    SortKey.DateAdded -> "Date added"
+    SortKey.Duration -> "Duration"
+    SortKey.Year -> "Year"
+    SortKey.Genre -> "Genre"
+    SortKey.FileName -> "File name"
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SongsScreen(onEditTags: (List<TrackId>) -> Unit) {
+    val graph = LocalAppGraph.current
+    val actions = LocalActions.current
+    val haptics = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    val snapshot by graph.library.snapshot.collectAsStateWithLifecycle()
+    val playback by graph.player.state.collectAsStateWithLifecycle()
+    val favorites by graph.playlists.favorites.collectAsStateWithLifecycle()
+
+    var query by rememberSaveable { mutableStateOf("") }
+    var sortKey by rememberSaveable { mutableStateOf(SortKey.Title) }
+    var descending by rememberSaveable { mutableStateOf(false) }
+    var selection by rememberSelection()
+    var adding by remember { mutableStateOf<List<TrackId>?>(null) }
+    var refreshing by remember { mutableStateOf(false) }
+    val sort = TrackSort(sortKey, descending)
+
+    var list by remember { mutableStateOf(songList(snapshot, query, sort)) }
+    LaunchedEffect(snapshot, query, sort) {
+        list = withContext(Dispatchers.Default) { songList(snapshot, query, sort) }
+    }
+    val rows = list.rows
+    val listState = rememberLazyListState()
+    val currentId = playback.current?.track?.id
+
+    BackHandler(enabled = selection is Selection.On) { selection = Selection.Off }
+
+    fun rescan() {
+        scope.launch {
+            refreshing = true
+            actions.attempt { library.rescan() }?.let { actions.notify(rescanMessage(it)) }
+            refreshing = false
+        }
+    }
+
+    fun selectedInOrder(on: Selection.On): List<TrackId> = rows.mapNotNull { t -> t.id.takeIf { it in on.ids } }
+
+    Column(Modifier.fillMaxSize()) {
+        AnimatedContent(
+            targetState = selection,
+            contentKey = { it is Selection.On },
+            transitionSpec = { (fadeIn() + slideInVertically { -it / 3 }) togetherWith (fadeOut() + slideOutVertically { -it / 3 }) },
+            label = "songsHeader",
+        ) { state ->
+            when (state) {
+                Selection.Off -> SongsHeader(
+                    count = snapshot.visible.size,
+                    totalMs = remember(snapshot) { snapshot.visible.sumOf { it.durationMs } },
+                    query = query,
+                    onQuery = { query = it },
+                    sortKey = sortKey,
+                    descending = descending,
+                    onSort = { sortKey = it },
+                    onToggleDirection = { descending = !descending },
+                    onRescan = ::rescan,
+                    onShuffle = {
+                        if (rows.isNotEmpty()) graph.player.play(rows.map { it.id }, rows.indices.random(), PlayMode.Shuffle)
+                    },
+                )
+                is Selection.On -> BatchActionBar(
+                    count = state.ids.size,
+                    allSelected = state.ids.size == rows.size,
+                    allFavorite = state.ids.all { it in favorites },
+                    onClear = { selection = Selection.Off },
+                    onSelectAll = { selection = Selection.of(rows.map { it.id }) },
+                    onPlayNext = {
+                        graph.player.playNext(selectedInOrder(state))
+                        actions.notify("${songCount(state.ids.size)} will play next")
+                        selection = Selection.Off
+                    },
+                    onAddToPlaylist = { adding = selectedInOrder(state) },
+                    onFavorite = {
+                        val favorite = !state.ids.all { it in favorites }
+                        val ids = state.ids
+                        actions.launch {
+                            playlists.setFavorite(ids, favorite)
+                            if (favorite) "Added ${songCount(ids.size)} to Favorites" else "Removed ${songCount(ids.size)} from Favorites"
+                        }
+                        selection = Selection.Off
+                    },
+                    onEditTags = {
+                        onEditTags(selectedInOrder(state))
+                        selection = Selection.Off
+                    },
+                    onBlacklist = {
+                        val ids = state.ids
+                        val rules = snapshot.rulesFor(ids)
+                        actions.launchUndoable(
+                            message = "Hid ${songCount(rules.size)}",
+                            undo = { library.restore(rules) },
+                        ) { library.blacklistTracks(ids) }
+                        selection = Selection.Off
+                    },
+                )
+            }
+        }
+
+        PullToRefreshBox(isRefreshing = refreshing, onRefresh = ::rescan, modifier = Modifier.weight(1f)) {
+            when {
+                snapshot.visible.isEmpty() -> EmptyState(
+                    icon = Icons.Rounded.LibraryMusic,
+                    title = "No music found",
+                    body = "Listen plays the audio files stored on this device. Add some music, or check the blacklist in Settings.",
+                ) { FilledTonalButton(onClick = ::rescan) { Text("Rescan") } }
+                rows.isEmpty() -> EmptyState(Icons.Rounded.SearchOff, "No matches", "Nothing matches \"$query\".")
+                else -> Box(Modifier.fillMaxSize()) {
+                    LazyColumn(state = listState, contentPadding = PaddingValues(bottom = LocalContentBottom.current), modifier = Modifier.fillMaxSize()) {
+                        itemsIndexed(rows, key = { _, track -> track.id.raw }, contentType = { _, _ -> "track" }) { index, track ->
+                            val current = selection
+                            SwipeableTrackRow(
+                                track = track,
+                                isCurrent = track.id == currentId,
+                                selected = if (current is Selection.On) track.id in current else null,
+                                onPlayNext = {
+                                    graph.player.playNext(listOf(track.id))
+                                    actions.notify("Playing next: ${track.title}")
+                                },
+                                onClick = {
+                                    if (current is Selection.On) {
+                                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                        selection = current.toggle(track.id)
+                                    } else {
+                                        graph.player.play(rows.map { it.id }, index)
+                                    }
+                                },
+                                onLongClick = { selection = selection.toggle(track.id) },
+                                modifier = Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null),
+                            )
+                        }
+                    }
+                    if (query.isBlank() && selection is Selection.Off && rows.size > 40) {
+                        AlphabetFastScroller(
+                            list.sections,
+                            listState,
+                            Modifier.align(Alignment.CenterEnd).padding(top = 8.dp, bottom = LocalContentBottom.current),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    adding?.let { ids ->
+        AddToPlaylistSheet(ids, onDismiss = { adding = null }, onAdded = {
+            adding = null
+            selection = Selection.Off
+        })
+    }
+}
+
+@Composable
+private fun SongsHeader(
+    count: Int,
+    totalMs: Long,
+    query: String,
+    onQuery: (String) -> Unit,
+    sortKey: SortKey,
+    descending: Boolean,
+    onSort: (SortKey) -> Unit,
+    onToggleDirection: () -> Unit,
+    onRescan: () -> Unit,
+    onShuffle: () -> Unit,
+) {
+    val focus = LocalFocusManager.current
+    var sortMenu by remember { mutableStateOf(false) }
+    Column {
+        ScreenHeader("Songs", subtitle = "${songCount(count)} · ${formatTotal(totalMs)}") {
+            IconButton(onClick = onRescan) { Icon(Icons.Rounded.Refresh, contentDescription = "Rescan library") }
+        }
+        TextField(
+            value = query,
+            onValueChange = onQuery,
+            placeholder = { Text("Search songs, artists, genres") },
+            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+            trailingIcon = {
+                if (query.isNotEmpty()) IconButton(onClick = { onQuery("") }) { Icon(Icons.Rounded.Close, contentDescription = "Clear search") }
+            },
+            singleLine = true,
+            shape = RoundedCornerShape(28.dp),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
+            colors = TextFieldDefaults.colors(
+                focusedIndicatorColor = Color.Transparent,
+                unfocusedIndicatorColor = Color.Transparent,
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            ),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+        )
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box {
+                AssistChip(
+                    onClick = { sortMenu = true },
+                    label = { Text(sortLabel(sortKey)) },
+                    leadingIcon = { Icon(Icons.AutoMirrored.Rounded.Sort, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                )
+                DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
+                    SortKey.entries.forEach { key ->
+                        DropdownMenuItem(
+                            text = { Text(sortLabel(key)) },
+                            onClick = {
+                                onSort(key)
+                                sortMenu = false
+                            },
+                            trailingIcon = if (key == sortKey) ({ Icon(if (descending) Icons.Rounded.ArrowDownward else Icons.Rounded.ArrowUpward, null) }) else null,
+                        )
+                    }
+                }
+            }
+            IconButton(onClick = onToggleDirection) {
+                Icon(
+                    if (descending) Icons.Rounded.ArrowDownward else Icons.Rounded.ArrowUpward,
+                    contentDescription = if (descending) "Descending" else "Ascending",
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = onShuffle) {
+                Icon(Icons.Rounded.Shuffle, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Shuffle")
+            }
+        }
+    }
+}
+
+@Composable
+private fun BatchActionBar(
+    count: Int,
+    allSelected: Boolean,
+    allFavorite: Boolean,
+    onClear: () -> Unit,
+    onSelectAll: () -> Unit,
+    onPlayNext: () -> Unit,
+    onAddToPlaylist: () -> Unit,
+    onFavorite: () -> Unit,
+    onEditTags: () -> Unit,
+    onBlacklist: () -> Unit,
+) {
+    Column(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 8.dp, bottom = 8.dp)) {
+        Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onClear) { Icon(Icons.Rounded.Close, contentDescription = "Clear selection") }
+            AnimatedContent(count, label = "selectedCount") { n ->
+                Text("$n selected", style = MaterialTheme.typography.titleLarge.tabular())
+            }
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = onSelectAll, enabled = !allSelected) { Text("Select all") }
+        }
+        Row(
+            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            BatchAction(Icons.AutoMirrored.Rounded.PlaylistPlay, "Play next", onPlayNext)
+            BatchAction(Icons.AutoMirrored.Rounded.PlaylistAdd, "Add to…", onAddToPlaylist)
+            BatchAction(if (allFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, if (allFavorite) "Unfavorite" else "Favorite", onFavorite)
+            BatchAction(Icons.Rounded.Edit, "Edit tags", onEditTags)
+            BatchAction(Icons.Rounded.Block, "Blacklist", onBlacklist)
+        }
+    }
+}
+
+@Composable
+private fun BatchAction(icon: ImageVector, label: String, onClick: () -> Unit) {
+    val haptics = LocalHapticFeedback.current
+    Column(Modifier.width(76.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        FilledTonalIconButton(onClick = {
+            haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+            onClick()
+        }, modifier = Modifier.size(52.dp)) { Icon(icon, contentDescription = label) }
+        Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+    }
+}
