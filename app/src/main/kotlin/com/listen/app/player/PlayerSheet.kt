@@ -156,7 +156,7 @@ class PlayerSheetState(initial: Float) {
                 targetValue = if (expanded) 1f else 0f,
                 initialVelocity = -velocityPx / travelPx,
                 animationSpec = spring(dampingRatio = 0.86f, stiffness = 340f),
-            ) { value, _ -> fraction = value }
+            ) { value, _ -> fraction = value.coerceIn(0f, 1f) }
         }
     }
 
