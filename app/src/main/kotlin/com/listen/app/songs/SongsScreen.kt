@@ -147,6 +147,8 @@ fun SongsScreen(onEditTags: (List<TrackId>) -> Unit) {
     }
     val rows = list.rows
     val listState = rememberLazyListState()
+    // Sorting and searching both produce a different list, so its first row is what to show.
+    LaunchedEffect(sort, query) { listState.scrollToItem(0) }
     val currentId = playback.current?.track?.id
 
     BackHandler(enabled = selection is Selection.On) { selection = Selection.Off }
