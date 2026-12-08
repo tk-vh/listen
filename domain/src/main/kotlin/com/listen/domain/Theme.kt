@@ -8,7 +8,7 @@ enum class SchemeId(val minSdk: Int = 26) {
     Paper,
     WarmSunset,
     Forest,
-    N,
+    Deepbook,
 }
 
 /** Obsidian is the dark scheme on true-black surfaces for AMOLED. */

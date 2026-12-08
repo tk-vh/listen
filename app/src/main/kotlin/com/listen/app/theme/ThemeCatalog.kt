@@ -49,7 +49,7 @@ object ThemeCatalog {
             light = Seed(0xFF2E7D32, 0xFF5D7B5F, 0xFF8D6E3F, 0xFFF5FAF2, 0xFF172117),
             dark = Seed(0xFF8FD694, 0xFFB5CCB4, 0xFFE2C08D, 0xFF0F1610, 0xFFDDE7DA),
         ),
-        SchemeId.N to LightDark(
+        SchemeId.Deepbook to LightDark(
             light = Seed(0xFF1E6EF3, 0xFF2F6FB5, 0xFF008A3F, 0xFFFFFFFF, 0xFF0A0A0A),
             dark = Seed(0xFF1E6EF3, 0xFF79ADE7, 0xFF07D065, 0xFF000000, 0xFFFFFFFF),
         ),
@@ -64,7 +64,7 @@ object ThemeCatalog {
             SchemeId.Paper -> R.string.theme_paper
             SchemeId.WarmSunset -> R.string.theme_sunset
             SchemeId.Forest -> R.string.theme_forest
-            SchemeId.N -> R.string.theme_n
+            SchemeId.Deepbook -> R.string.theme_deepbook
         },
     )
 
@@ -78,7 +78,7 @@ object ThemeCatalog {
             }
         }
         val scheme = if (theme.trueBlack) obsidian(base) else base
-        return if (theme.scheme == SchemeId.N) nScheme(scheme, theme.dark) else scheme
+        return if (theme.scheme == SchemeId.Deepbook) deepbookScheme(scheme, theme.dark) else scheme
     }
 
     private fun expand(seed: Seed, dark: Boolean): ColorScheme {
@@ -146,8 +146,8 @@ object ThemeCatalog {
         )
     }
 
-    /** DeepBook's neutral ladder is flatter and more opaque than [expand] derives. */
-    private fun nScheme(base: ColorScheme, dark: Boolean): ColorScheme = if (dark) base.copy(
+    /** Deepbook's neutral ladder is flatter and more opaque than [expand] derives. */
+    private fun deepbookScheme(base: ColorScheme, dark: Boolean): ColorScheme = if (dark) base.copy(
         background = Color(0xFF000000),
         surface = Color(0xFF000000),
         surfaceContainerLowest = Color(0xFF070707),
