@@ -82,6 +82,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.listen.app.BuildConfig
+import com.listen.app.artwork.ArtSize
 import com.listen.app.R
 import com.listen.app.playlists.AddToPlaylistSheet
 import com.listen.app.theme.tabular
@@ -154,6 +155,9 @@ fun SongsScreen(onEditTags: (List<TrackId>) -> Unit) {
         list = withContext(Dispatchers.Default) { songList(snapshot, query, sort) }
     }
     val rows = list.rows
+    LaunchedEffect(ready, rows) {
+        if (ready) graph.artwork.prefetch(rows.take(18).map { it.art }, ArtSize.Thumb)
+    }
     val listState = rememberLazyListState()
     // Sorting and searching both produce a different list, so its first row is what to show.
     // Skip the first run so a restored scroll position survives startup.

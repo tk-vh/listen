@@ -7,6 +7,7 @@ import com.listen.playback.PlaybackGraph
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import java.io.File
 
 class ListenApp : Application() {
     lateinit var graph: AppGraph
@@ -29,7 +30,7 @@ class AppGraph(app: Application) {
     val data = DataGraph(app, appScope)
     val playback = PlaybackGraph(app, data.library, data.playlists, data.resume, appScope)
     val settings = SettingsStore(app, appScope)
-    val artwork = ArtworkRepository(data.artworkLoader)
+    val artwork = ArtworkRepository(data.artworkLoader, File(app.cacheDir, "artwork"))
 
     val library get() = data.library
     val playlists get() = data.playlists
