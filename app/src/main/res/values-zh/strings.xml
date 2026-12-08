@@ -245,6 +245,7 @@
     <string name="theme_paper">纸张</string>
     <string name="theme_sunset">日落</string>
     <string name="theme_forest">森林</string>
+    <string name="theme_n">N</string>
     <string name="brightness_auto">自动</string>
     <string name="brightness_light">浅色</string>
     <string name="brightness_dark">深色</string>

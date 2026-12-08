@@ -49,6 +49,10 @@ object ThemeCatalog {
             light = Seed(0xFF2E7D32, 0xFF5D7B5F, 0xFF8D6E3F, 0xFFF5FAF2, 0xFF172117),
             dark = Seed(0xFF8FD694, 0xFFB5CCB4, 0xFFE2C08D, 0xFF0F1610, 0xFFDDE7DA),
         ),
+        SchemeId.N to LightDark(
+            light = Seed(0xFF1E6EF3, 0xFF2F6FB5, 0xFF008A3F, 0xFFFFFFFF, 0xFF0A0A0A),
+            dark = Seed(0xFF1E6EF3, 0xFF79ADE7, 0xFF07D065, 0xFF000000, 0xFFFFFFFF),
+        ),
     )
 
     @Composable
@@ -60,6 +64,7 @@ object ThemeCatalog {
             SchemeId.Paper -> R.string.theme_paper
             SchemeId.WarmSunset -> R.string.theme_sunset
             SchemeId.Forest -> R.string.theme_forest
+            SchemeId.N -> R.string.theme_n
         },
     )
 
@@ -72,7 +77,8 @@ object ThemeCatalog {
                 expand(if (theme.dark) pair.dark else pair.light, theme.dark)
             }
         }
-        return if (theme.trueBlack) obsidian(base) else base
+        val scheme = if (theme.trueBlack) obsidian(base) else base
+        return if (theme.scheme == SchemeId.N) nScheme(scheme, theme.dark) else scheme
     }
 
     private fun expand(seed: Seed, dark: Boolean): ColorScheme {
@@ -139,4 +145,34 @@ object ThemeCatalog {
             inverseOnSurface = Color.Black,
         )
     }
+
+    /** DeepBook's neutral ladder is flatter and more opaque than [expand] derives. */
+    private fun nScheme(base: ColorScheme, dark: Boolean): ColorScheme = if (dark) base.copy(
+        background = Color(0xFF000000),
+        surface = Color(0xFF000000),
+        surfaceContainerLowest = Color(0xFF070707),
+        surfaceContainerLow = Color(0xFF0F0F0F),
+        surfaceContainer = Color(0xFF141414),
+        surfaceContainerHigh = Color(0xFF141414),
+        surfaceContainerHighest = Color(0xFF1C1C1C),
+        surfaceVariant = Color(0xFF141414),
+        onSurfaceVariant = Color(0x99FFFFFF),
+        outline = Color(0x33FFFFFF),
+        outlineVariant = Color(0x14FFFFFF),
+        primaryContainer = Color(0x331E6EF3),
+        error = Color(0xFFF6465D),
+    ) else base.copy(
+        background = Color(0xFFFFFFFF),
+        surface = Color(0xFFFFFFFF),
+        surfaceContainerLowest = Color(0xFFEDEDED),
+        surfaceContainerLow = Color(0xFFFAFAFA),
+        surfaceContainer = Color(0xFFF5F5F5),
+        surfaceContainerHigh = Color(0xFFF5F5F5),
+        surfaceContainerHighest = Color(0xFFEDEDED),
+        onSurfaceVariant = Color(0x99000000),
+        outline = Color(0x33000000),
+        outlineVariant = Color(0x14000000),
+        primaryContainer = Color(0x1F1E6EF3),
+        error = Color(0xFFD92D43),
+    )
 }

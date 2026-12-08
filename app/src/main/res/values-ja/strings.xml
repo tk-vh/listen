@@ -246,6 +246,7 @@
     <string name="theme_paper">ペーパー</string>
     <string name="theme_sunset">サンセット</string>
     <string name="theme_forest">フォレスト</string>
+    <string name="theme_n">N</string>
     <string name="brightness_auto">自動</string>
     <string name="brightness_light">ライト</string>
     <string name="brightness_dark">ダーク</string>
