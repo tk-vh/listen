@@ -21,18 +21,33 @@ import java.io.IOException
 
 private val Context.settingsDataStore by preferencesDataStore(name = "settings")
 
+/** Theme and sort arrive together, so the first frame never shows a default sort. */
+data class StoredSettings(val theme: ThemeChoice, val sort: TrackSort)
+
 class SettingsStore(context: Context, scope: CoroutineScope) {
     private val store = context.applicationContext.settingsDataStore
 
-    /** Null until the first read, so the first frame already uses the saved theme. */
-    val theme: StateFlow<ThemeChoice?> = store.data
+    private val data = store.data
         .catch { if (it is IOException) emit(emptyPreferences()) else throw it }
+
+    /** Null until the first read, so the first frame already uses the saved theme and sort. */
+    val settings: StateFlow<StoredSettings?> = data
         .map { prefs ->
-            ThemeChoice(
-                scheme = SchemeId.entries.firstOrNull { it.name == prefs[SCHEME] } ?: SchemeId.Classic,
-                brightness = Brightness.entries.firstOrNull { it.name == prefs[BRIGHTNESS] } ?: Brightness.System,
+            StoredSettings(
+                theme = ThemeChoice(
+                    scheme = SchemeId.entries.firstOrNull { it.name == prefs[SCHEME] } ?: SchemeId.Classic,
+                    brightness = Brightness.entries.firstOrNull { it.name == prefs[BRIGHTNESS] } ?: Brightness.System,
+                ),
+                sort = TrackSort(
+                    key = SortKey.entries.firstOrNull { it.name == prefs[SORT_KEY] } ?: SortKey.Title,
+                    descending = prefs[SORT_DESCENDING] ?: false,
+                ),
             )
         }
+        .stateIn(scope, SharingStarted.Eagerly, null)
+
+    val theme: StateFlow<ThemeChoice?> = settings
+        .map { it?.theme }
         .stateIn(scope, SharingStarted.Eagerly, null)
 
     suspend fun setTheme(choice: ThemeChoice) {
@@ -41,17 +56,6 @@ class SettingsStore(context: Context, scope: CoroutineScope) {
             it[BRIGHTNESS] = choice.brightness.name
         }
     }
-
-    /** Null until the first read, so songs can tell "nothing saved yet" from a saved Title. */
-    val sort: StateFlow<TrackSort?> = store.data
-        .catch { if (it is IOException) emit(emptyPreferences()) else throw it }
-        .map { prefs ->
-            TrackSort(
-                key = SortKey.entries.firstOrNull { it.name == prefs[SORT_KEY] } ?: SortKey.Title,
-                descending = prefs[SORT_DESCENDING] ?: false,
-            )
-        }
-        .stateIn(scope, SharingStarted.Eagerly, null)
 
     suspend fun setSort(sort: TrackSort) {
         store.edit {

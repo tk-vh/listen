@@ -132,25 +132,16 @@ fun SongsScreen(onEditTags: (List<TrackId>) -> Unit) {
     val snapshot by graph.library.snapshot.collectAsStateWithLifecycle()
     val playback by graph.player.state.collectAsStateWithLifecycle()
     val favorites by graph.playlists.favorites.collectAsStateWithLifecycle()
-    val savedSort by graph.settings.sort.collectAsStateWithLifecycle()
+    // Read after the root's settings gate, so the first frame already uses the saved sort.
+    val initialSort = remember { graph.settings.settings.value?.sort }
 
     var query by rememberSaveable { mutableStateOf("") }
-    var sortKey by rememberSaveable { mutableStateOf(SortKey.Title) }
-    var descending by rememberSaveable { mutableStateOf(false) }
-    var hydrated by remember { mutableStateOf(false) }
+    var sortKey by rememberSaveable { mutableStateOf(initialSort?.key ?: SortKey.Title) }
+    var descending by rememberSaveable { mutableStateOf(initialSort?.descending ?: false) }
     var selection by rememberSelection()
     var adding by remember { mutableStateOf<List<TrackId>?>(null) }
     var refreshing by remember { mutableStateOf(false) }
     val sort = TrackSort(sortKey, descending)
-
-    LaunchedEffect(savedSort) {
-        val saved = savedSort
-        if (!hydrated && saved != null) {
-            sortKey = saved.key
-            descending = saved.descending
-            hydrated = true
-        }
-    }
 
     var list by remember { mutableStateOf(songList(snapshot, query, sort)) }
     LaunchedEffect(snapshot, query, sort) {

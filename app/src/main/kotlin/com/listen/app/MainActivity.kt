@@ -52,8 +52,8 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         val graph = (application as ListenApp).graph
         setContent {
-            val stored by graph.settings.theme.collectAsStateWithLifecycle()
-            val choice = stored ?: return@setContent
+            val stored by graph.settings.settings.collectAsStateWithLifecycle()
+            val choice = stored?.theme ?: return@setContent
             val theme = choice.resolve(Build.VERSION.SDK_INT, isSystemInDarkTheme())
             LaunchedEffect(theme.dark) {
                 val bars = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { theme.dark }
