@@ -1,7 +1,5 @@
 package com.listen.app.artwork
 
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -49,17 +47,16 @@ fun ArtworkImage(
             ?: Brush.linearGradient(listOf(Color.Gray, Color.DarkGray))
     }
     Box(modifier.clip(shape).background(fallback), contentAlignment = Alignment.Center) {
-        Crossfade(targetState = bitmap, animationSpec = tween(180), label = "artwork") { image ->
-            if (image != null) {
-                Image(image, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            } else {
-                Icon(
-                    Icons.Rounded.MusicNote,
-                    contentDescription = null,
-                    tint = Color.White.copy(alpha = 0.85f),
-                    modifier = Modifier.fillMaxSize(0.36f),
-                )
-            }
+        val image = bitmap
+        if (image != null) {
+            Image(image, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        } else {
+            Icon(
+                Icons.Rounded.MusicNote,
+                contentDescription = null,
+                tint = Color.White.copy(alpha = 0.85f),
+                modifier = Modifier.fillMaxSize(0.36f),
+            )
         }
     }
 }

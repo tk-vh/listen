@@ -12,15 +12,20 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 
 enum class ArtSize(val px: Int) { Thumb(160), Large(1080) }
 
 /**
- * Decoded per-track art and its palette, cached by [ArtKey] in memory and on disk. The key's version
- * changes on every tag edit, so an edited cover replaces the old one without explicit invalidation.
- * The disk copy keeps covers instant across cold starts instead of re-reading every file.
+ * Decoded per-track art and its palette, cached by [ArtKey] in memory and on disk.
+ *
+ * The key rule: a list row must never be the thing that starts a decode. A decode that begins when
+ * the row composes finishes after the row is already on screen, so the user sees a placeholder
+ * replaced by a cover. Instead the screen asks for the rows it is about to show ([prefetch]), and
+ * [warm] fills the disk cache in the background, so a row's first frame already carries its cover.
  */
 class ArtworkRepository(
     private val loader: TrackArtworkLoader,
@@ -34,8 +39,12 @@ class ArtworkRepository(
     private val missing = LruCache<ArtKey, Unit>(1024)
     private val palettes = LruCache<ArtKey, ArtPalette>(256)
 
-    /** One load per [Request] at a time, shared by rows, prefetch and the player. */
+    /** One load per [Request] at a time, shared by rows, prefetch, warm and the player. */
     private val inFlight = HashMap<Request, Deferred<Bitmap?>>()
+
+    /** Covers already sent through [warm], so a rescan only warms what is new. */
+    private val warmed = HashSet<ArtKey>()
+    private val warmGate = Mutex()
 
     fun peek(key: ArtKey, size: ArtSize): Bitmap? = bitmaps.get(Request(key, size))
 
@@ -43,13 +52,13 @@ class ArtworkRepository(
         val request = Request(key, size)
         bitmaps.get(request)?.let { return@coroutineScope it }
         if (missing.get(key) != null) return@coroutineScope null
-        inFlight[request]?.let { return@coroutineScope it.await() }
-        val job = async(Dispatchers.IO) { load(request) }
-        inFlight[request] = job
+        val job = synchronized(inFlight) {
+            inFlight[request] ?: async(Dispatchers.IO) { load(request) }.also { inFlight[request] = it }
+        }
         try {
             job.await()
         } finally {
-            inFlight.remove(request, job)
+            synchronized(inFlight) { if (inFlight[request] === job) inFlight.remove(request) }
         }
     }
 
@@ -83,10 +92,12 @@ class ArtworkRepository(
         runCatching {
             diskDir.mkdirs()
             val target = diskFile(request)
-            val temp = File(diskDir, "${target.name}.tmp")
-            temp.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 88, it) }
-            if (!temp.renameTo(target)) {
-                temp.copyTo(target, overwrite = true)
+            // A unique temp name: a row prefetch and the warm pass may store the same cover at once.
+            val temp = File.createTempFile("${target.name}.", ".tmp", diskDir)
+            try {
+                temp.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 88, it) }
+                if (!temp.renameTo(target)) temp.copyTo(target, overwrite = true)
+            } finally {
                 temp.delete()
             }
         }
@@ -106,10 +117,33 @@ class ArtworkRepository(
         }
     }
 
-    /** Warm the first screen so its covers are already decoded when the rows compose. */
-    suspend fun prefetch(keys: List<ArtKey?>, size: ArtSize, limit: Int = 18) = coroutineScope {
-        keys.asSequence().mapNotNull { it }.distinct().take(limit).forEach { key ->
-            launch { bitmap(key, size) }
+    /** Decode these covers now, so the rows that are about to show them find them in memory. */
+    suspend fun prefetch(keys: List<ArtKey?>, size: ArtSize) = coroutineScope {
+        keys.mapNotNull { it }.distinct().forEach { key -> launch { bitmap(key, size) } }
+    }
+
+    /**
+     * Walk the library once, four covers at a time, writing thumbnails to disk but not holding them
+     * in memory. Afterwards every scroll is a tiny disk read instead of reopening the audio file.
+     */
+    suspend fun warm(keys: List<ArtKey>, size: ArtSize = ArtSize.Thumb) {
+        val fresh = synchronized(warmed) { keys.filter { warmed.add(it) } }
+        if (fresh.isEmpty()) return
+        warmGate.withLock {
+            fresh.chunked(4).forEach { batch ->
+                coroutineScope { batch.forEach { key -> launch { ensureCached(Request(key, size)) } } }
+            }
+        }
+    }
+
+    private suspend fun ensureCached(request: Request) {
+        if (diskFile(request).isFile || noneFile(request).isFile) return
+        val bitmap = loader.thumbnail(request.key, request.size.px)
+        if (bitmap == null) {
+            missing.put(request.key, Unit)
+            writeNone(request)
+        } else {
+            writeDisk(request, bitmap)
         }
     }
 

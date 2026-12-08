@@ -67,6 +67,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -155,15 +156,46 @@ fun SongsScreen(onEditTags: (List<TrackId>) -> Unit) {
         list = withContext(Dispatchers.Default) { songList(snapshot, query, sort) }
     }
     val rows = list.rows
-    // Hold the first list until the covers for one screen are decoded, so startup never shows a
-    // screen of placeholders that fill in later. Sort and search still swap the list immediately.
+    val listState = rememberLazyListState()
+    // Hold the first list until the covers for the rows that will actually be visible are decoded.
+    // Waiting on an empty row list would open the gate too early: rows are computed off the main
+    // thread, so at the moment `ready` flips they can still be the previous (empty) snapshot.
     var artReady by remember { mutableStateOf(false) }
     LaunchedEffect(ready, rows) {
         if (!ready) return@LaunchedEffect
-        graph.artwork.prefetch(rows.take(12).map { it.art }, ArtSize.Thumb)
+        if (rows.isEmpty()) {
+            // An empty library is handled above the gate; an empty search result must not wait.
+            // With a blank query the rows are just still being computed, so keep waiting for them.
+            if (snapshot.visible.isNotEmpty() && query.isNotBlank()) artReady = true
+            return@LaunchedEffect
+        }
+        val anchor = listState.firstVisibleItemIndex.coerceIn(0, rows.lastIndex)
+        val from = (anchor - 2).coerceAtLeast(0)
+        val to = (anchor + 14).coerceAtMost(rows.lastIndex)
+        graph.artwork.prefetch(rows.subList(from, to + 1).map { it.art }, ArtSize.Thumb)
         artReady = true
     }
-    val listState = rememberLazyListState()
+    // Decode rows just below the fold before they scroll in, so a drag never swaps a placeholder
+    // for a cover while the row is on screen.
+    LaunchedEffect(listState, rows) {
+        snapshotFlow {
+            val info = listState.layoutInfo
+            val first = info.visibleItemsInfo.firstOrNull()?.index ?: -1
+            val last = info.visibleItemsInfo.lastOrNull()?.index ?: -1
+            first to last
+        }.collect { (first, last) ->
+            if (first < 0 || rows.isEmpty()) return@collect
+            val from = (first - 4).coerceAtLeast(0)
+            val to = (last + 16).coerceAtMost(rows.lastIndex)
+            if (to >= from) graph.artwork.prefetch(rows.subList(from, to + 1).map { it.art }, ArtSize.Thumb)
+        }
+    }
+    // Fill the disk cache in the background, so rows the user has not reached yet still read a
+    // thumbnail instead of reopening the audio file when they do.
+    LaunchedEffect(ready, artReady, snapshot) {
+        if (!ready || !artReady || snapshot.visible.isEmpty()) return@LaunchedEffect
+        graph.appScope.launch { graph.artwork.warm(snapshot.visible.map { it.art }) }
+    }
     // Sorting and searching both produce a different list, so its first row is what to show.
     // Skip the first run so a restored scroll position survives startup.
     var firstSortEffect by remember { mutableStateOf(true) }
@@ -272,7 +304,7 @@ fun SongsScreen(onEditTags: (List<TrackId>) -> Unit) {
 
         PullToRefreshBox(isRefreshing = refreshing, onRefresh = ::rescan, modifier = Modifier.weight(1f)) {
             when {
-                !ready || !artReady -> Box(Modifier.fillMaxSize()) {
+                !ready -> Box(Modifier.fillMaxSize()) {
                     CircularProgressIndicator(Modifier.align(Alignment.Center))
                 }
                 snapshot.visible.isEmpty() -> EmptyState(
@@ -280,6 +312,9 @@ fun SongsScreen(onEditTags: (List<TrackId>) -> Unit) {
                     title = stringResource(R.string.no_music_title),
                     body = stringResource(R.string.no_music_body),
                 ) { FilledTonalButton(onClick = ::rescan) { Text(stringResource(R.string.rescan)) } }
+                !artReady -> Box(Modifier.fillMaxSize()) {
+                    CircularProgressIndicator(Modifier.align(Alignment.Center))
+                }
                 rows.isEmpty() -> EmptyState(Icons.Rounded.SearchOff, stringResource(R.string.no_matches), stringResource(R.string.no_matches_body, query))
                 else -> Box(Modifier.fillMaxSize()) {
                     LazyColumn(state = listState, contentPadding = PaddingValues(bottom = LocalContentBottom.current), modifier = Modifier.fillMaxSize()) {
