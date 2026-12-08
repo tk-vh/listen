@@ -33,3 +33,9 @@ Listen is a local music player for Android. It plays audio files stored on the d
 | Build | Gradle 9.2.1, Android Gradle Plugin 8.13.2 |
 | Android | minSdk 26, targetSdk 35, compileSdk 35 |
 | Modules | `:domain`, `:data`, `:playback`, `:app` |
+
+## License
+
+Copyright (C) 2026 tk-vh
+
+Listen is released under the GNU General Public License v3.0 or later. See [LICENSE](LICENSE) for the full text.

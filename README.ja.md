@@ -33,3 +33,9 @@ Listen は Android 向けのローカル音楽プレーヤーです。端末内�
 | ビルド | Gradle 9.2.1、Android Gradle Plugin 8.13.2 |
 | Android | minSdk 26、targetSdk 35、compileSdk 35 |
 | モジュール | `:domain`、`:data`、`:playback`、`:app` |
+
+## ライセンス
+
+Copyright (C) 2026 tk-vh
+
+Listen は GNU General Public License v3.0 以降で公開されています。全文は [LICENSE](LICENSE) を参照してください。

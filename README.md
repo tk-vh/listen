@@ -33,3 +33,9 @@ Listen 是一款 Android 本地音乐播放器，播放设备上的音频文件�
 | 构建 | Gradle 9.2.1、Android Gradle Plugin 8.13.2 |
 | Android | minSdk 26、targetSdk 35、compileSdk 35 |
 | 模块 | `:domain`、`:data`、`:playback`、`:app` |
+
+## 许可证
+
+Copyright (C) 2026 tk-vh
+
+Listen 以 GNU General Public License v3.0 或更高版本发布。完整条款见 [LICENSE](LICENSE)。
