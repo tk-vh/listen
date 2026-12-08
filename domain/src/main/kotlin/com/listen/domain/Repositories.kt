@@ -11,6 +11,9 @@ interface Library {
     /** Hot. Starts Empty, then the cached index, then post-scan state. */
     val snapshot: StateFlow<LibrarySnapshot>
 
+    /** False until the first scan has been applied, so the UI can skip the cached index. */
+    val ready: StateFlow<Boolean>
+
     /** Pull to refresh. Concurrent calls join the running scan. */
     suspend fun rescan(): ScanReport
 
@@ -26,7 +29,9 @@ interface Library {
     suspend fun rename(trackId: TrackId, fileName: String): RenameResult
 }
 
-data class ScanReport(val added: Int, val updated: Int, val remapped: Int, val removed: Int)
+data class ScanReport(val added: Int, val updated: Int, val remapped: Int, val removed: Int) {
+    val isEmpty: Boolean get() = added == 0 && updated == 0 && remapped == 0 && removed == 0
+}
 
 enum class RenameResult {
     Done,

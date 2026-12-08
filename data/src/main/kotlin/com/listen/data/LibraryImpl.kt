@@ -27,7 +27,11 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 
 internal class LibraryImpl(
@@ -43,6 +47,9 @@ internal class LibraryImpl(
             .flowOn(Dispatchers.Default)
             .stateIn(scope, SharingStarted.Eagerly, LibrarySnapshot.Empty)
 
+    private val scanDone = MutableStateFlow(false)
+    override val ready: StateFlow<Boolean> = scanDone.asStateFlow()
+
     private val gate = Mutex()
     private var running: Deferred<Result<ScanReport>>? = null
 
@@ -55,16 +62,37 @@ internal class LibraryImpl(
         }
     }
 
-    /** The scan runs in the app scope, so a cancelled caller does not cancel the callers that joined it. */
-    override suspend fun rescan(): ScanReport = gate.withLock {
-        running ?: scope.async(Dispatchers.IO) {
-            try {
-                runCatching { scanner.scan() }
-            } finally {
-                gate.withLock { running = null }
+    /**
+     * The scan runs in the app scope, so a cancelled caller does not cancel the callers that joined it.
+     * On the first scan the result is held until [snapshot] reflects it, so the UI never shows the
+     * cached index and then reorders under the post-scan state.
+     */
+    override suspend fun rescan(): ScanReport {
+        val firstScan = !scanDone.value
+        val before = if (firstScan) {
+            snapshot.value.takeIf { it !== LibrarySnapshot.Empty }
+                ?: withTimeoutOrNull(1_000) { snapshot.first { it !== LibrarySnapshot.Empty } }
+                ?: LibrarySnapshot.Empty
+        } else {
+            null
+        }
+        val report = gate.withLock {
+            running ?: scope.async(Dispatchers.IO) {
+                try {
+                    runCatching { scanner.scan() }
+                } finally {
+                    gate.withLock { running = null }
+                }
+            }.also { running = it }
+        }.await().getOrThrow()
+        if (firstScan) {
+            if (!report.isEmpty && before != null) {
+                withTimeoutOrNull(1_500) { snapshot.first { it !== before } }
             }
-        }.also { running = it }
-    }.await().getOrThrow()
+            scanDone.value = true
+        }
+        return report
+    }
 
     override suspend fun blacklist(rules: Collection<BlacklistRule>) {
         db.rules().insert(rules.distinct().map(BlacklistRuleEntity::of))

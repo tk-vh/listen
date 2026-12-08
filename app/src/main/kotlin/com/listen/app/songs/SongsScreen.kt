@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,6 +45,7 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -60,6 +62,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -76,7 +79,9 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.listen.app.BuildConfig
 import com.listen.app.R
 import com.listen.app.playlists.AddToPlaylistSheet
 import com.listen.app.theme.tabular
@@ -132,6 +137,7 @@ fun SongsScreen(onEditTags: (List<TrackId>) -> Unit) {
     val snapshot by graph.library.snapshot.collectAsStateWithLifecycle()
     val playback by graph.player.state.collectAsStateWithLifecycle()
     val favorites by graph.playlists.favorites.collectAsStateWithLifecycle()
+    val ready by graph.library.ready.collectAsStateWithLifecycle()
     // Read after the root's settings gate, so the first frame already uses the saved sort.
     val initialSort = remember { graph.settings.settings.value?.sort }
 
@@ -240,8 +246,26 @@ fun SongsScreen(onEditTags: (List<TrackId>) -> Unit) {
             }
         }
 
+        if (BuildConfig.DEBUG) {
+            val debugHistory = remember { mutableStateListOf<String>() }
+            LaunchedEffect(rows, sort) {
+                val line = "${sort.key.name}${if (sort.descending) "↓" else "↑"} n=${rows.size} " +
+                    rows.take(3).joinToString(" | ") { it.title }
+                debugHistory.add(0, line)
+                if (debugHistory.size > 4) debugHistory.removeAt(debugHistory.lastIndex)
+            }
+            Text(
+                debugHistory.joinToString("\n"),
+                style = MaterialTheme.typography.labelSmall.copy(color = Color.Yellow, fontSize = 8.sp, lineHeight = 10.sp),
+                modifier = Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.72f)).padding(horizontal = 10.dp, vertical = 4.dp),
+            )
+        }
+
         PullToRefreshBox(isRefreshing = refreshing, onRefresh = ::rescan, modifier = Modifier.weight(1f)) {
             when {
+                !ready -> Box(Modifier.fillMaxSize()) {
+                    CircularProgressIndicator(Modifier.align(Alignment.Center))
+                }
                 snapshot.visible.isEmpty() -> EmptyState(
                     icon = Icons.Rounded.LibraryMusic,
                     title = stringResource(R.string.no_music_title),

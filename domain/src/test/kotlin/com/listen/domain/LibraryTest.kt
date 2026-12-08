@@ -10,6 +10,7 @@ class LibraryTest {
     private class RecordingLibrary(snapshot: LibrarySnapshot) : Library {
         val blacklisted = mutableListOf<Collection<BlacklistRule>>()
         override val snapshot: StateFlow<LibrarySnapshot> = MutableStateFlow(snapshot)
+        override val ready: StateFlow<Boolean> = MutableStateFlow(true)
         override suspend fun rescan() = ScanReport(0, 0, 0, 0)
         override suspend fun blacklist(rules: Collection<BlacklistRule>) {
             blacklisted += rules
