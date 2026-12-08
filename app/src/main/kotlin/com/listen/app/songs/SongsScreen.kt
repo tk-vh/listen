@@ -132,14 +132,25 @@ fun SongsScreen(onEditTags: (List<TrackId>) -> Unit) {
     val snapshot by graph.library.snapshot.collectAsStateWithLifecycle()
     val playback by graph.player.state.collectAsStateWithLifecycle()
     val favorites by graph.playlists.favorites.collectAsStateWithLifecycle()
+    val savedSort by graph.settings.sort.collectAsStateWithLifecycle()
 
     var query by rememberSaveable { mutableStateOf("") }
     var sortKey by rememberSaveable { mutableStateOf(SortKey.Title) }
     var descending by rememberSaveable { mutableStateOf(false) }
+    var hydrated by remember { mutableStateOf(false) }
     var selection by rememberSelection()
     var adding by remember { mutableStateOf<List<TrackId>?>(null) }
     var refreshing by remember { mutableStateOf(false) }
     val sort = TrackSort(sortKey, descending)
+
+    LaunchedEffect(savedSort) {
+        val saved = savedSort
+        if (!hydrated && saved != null) {
+            sortKey = saved.key
+            descending = saved.descending
+            hydrated = true
+        }
+    }
 
     var list by remember { mutableStateOf(songList(snapshot, query, sort)) }
     LaunchedEffect(snapshot, query, sort) {
@@ -178,8 +189,15 @@ fun SongsScreen(onEditTags: (List<TrackId>) -> Unit) {
                     onQuery = { query = it },
                     sortKey = sortKey,
                     descending = descending,
-                    onSort = { sortKey = it },
-                    onToggleDirection = { descending = !descending },
+                    onSort = {
+                        sortKey = it
+                        graph.appScope.launch { graph.settings.setSort(TrackSort(it, descending)) }
+                    },
+                    onToggleDirection = {
+                        val next = !descending
+                        descending = next
+                        graph.appScope.launch { graph.settings.setSort(TrackSort(sortKey, next)) }
+                    },
                     onRescan = ::rescan,
                     onShuffle = {
                         if (rows.isNotEmpty()) graph.player.play(rows.map { it.id }, rows.indices.random(), PlayMode.Shuffle)

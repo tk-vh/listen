@@ -1,13 +1,16 @@
 package com.listen.app
 
 import android.content.Context
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.listen.domain.Brightness
 import com.listen.domain.SchemeId
+import com.listen.domain.SortKey
 import com.listen.domain.ThemeChoice
+import com.listen.domain.TrackSort
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -39,8 +42,28 @@ class SettingsStore(context: Context, scope: CoroutineScope) {
         }
     }
 
+    /** Null until the first read, so songs can tell "nothing saved yet" from a saved Title. */
+    val sort: StateFlow<TrackSort?> = store.data
+        .catch { if (it is IOException) emit(emptyPreferences()) else throw it }
+        .map { prefs ->
+            TrackSort(
+                key = SortKey.entries.firstOrNull { it.name == prefs[SORT_KEY] } ?: SortKey.Title,
+                descending = prefs[SORT_DESCENDING] ?: false,
+            )
+        }
+        .stateIn(scope, SharingStarted.Eagerly, null)
+
+    suspend fun setSort(sort: TrackSort) {
+        store.edit {
+            it[SORT_KEY] = sort.key.name
+            it[SORT_DESCENDING] = sort.descending
+        }
+    }
+
     private companion object {
         val SCHEME = stringPreferencesKey("theme_scheme")
         val BRIGHTNESS = stringPreferencesKey("theme_brightness")
+        val SORT_KEY = stringPreferencesKey("sort_key")
+        val SORT_DESCENDING = booleanPreferencesKey("sort_descending")
     }
 }
