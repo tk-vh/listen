@@ -54,6 +54,10 @@ class ArtworkRepository(
     }
 
     private suspend fun load(request: Request): Bitmap? {
+        if (noneFile(request).isFile) {
+            missing.put(request.key, Unit)
+            return null
+        }
         val cached = readDisk(request)
         if (cached != null) {
             bitmaps.put(request, cached)
@@ -62,6 +66,7 @@ class ArtworkRepository(
         val bitmap = loader.thumbnail(request.key, request.size.px)
         if (bitmap == null) {
             missing.put(request.key, Unit)
+            writeNone(request)
         } else {
             bitmaps.put(request, bitmap)
             writeDisk(request, bitmap)
@@ -89,6 +94,17 @@ class ArtworkRepository(
 
     private fun diskFile(request: Request): File =
         File(diskDir, "${request.key.track.raw}-${request.key.version}-${request.size.px}.jpg")
+
+    /** A marker for "this file has no embedded picture", so the next start skips the retriever. */
+    private fun noneFile(request: Request): File =
+        File(diskDir, "${request.key.track.raw}-${request.key.version}-${request.size.px}.none")
+
+    private suspend fun writeNone(request: Request) = withContext(Dispatchers.IO) {
+        runCatching {
+            diskDir.mkdirs()
+            noneFile(request).createNewFile()
+        }
+    }
 
     /** Warm the first screen so its covers are already decoded when the rows compose. */
     suspend fun prefetch(keys: List<ArtKey?>, size: ArtSize, limit: Int = 18) = coroutineScope {
