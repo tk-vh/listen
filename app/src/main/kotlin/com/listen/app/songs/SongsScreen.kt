@@ -155,8 +155,13 @@ fun SongsScreen(onEditTags: (List<TrackId>) -> Unit) {
         list = withContext(Dispatchers.Default) { songList(snapshot, query, sort) }
     }
     val rows = list.rows
+    // Hold the first list until the covers for one screen are decoded, so startup never shows a
+    // screen of placeholders that fill in later. Sort and search still swap the list immediately.
+    var artReady by remember { mutableStateOf(false) }
     LaunchedEffect(ready, rows) {
-        if (ready) graph.artwork.prefetch(rows.take(18).map { it.art }, ArtSize.Thumb)
+        if (!ready) return@LaunchedEffect
+        graph.artwork.prefetch(rows.take(12).map { it.art }, ArtSize.Thumb)
+        artReady = true
     }
     val listState = rememberLazyListState()
     // Sorting and searching both produce a different list, so its first row is what to show.
@@ -267,7 +272,7 @@ fun SongsScreen(onEditTags: (List<TrackId>) -> Unit) {
 
         PullToRefreshBox(isRefreshing = refreshing, onRefresh = ::rescan, modifier = Modifier.weight(1f)) {
             when {
-                !ready -> Box(Modifier.fillMaxSize()) {
+                !ready || !artReady -> Box(Modifier.fillMaxSize()) {
                     CircularProgressIndicator(Modifier.align(Alignment.Center))
                 }
                 snapshot.visible.isEmpty() -> EmptyState(
